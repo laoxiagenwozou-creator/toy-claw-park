@@ -17,9 +17,10 @@
 - **收藏、任务图卡与通关纪念牌**
   - 抓中玩具后自动送往左前方落奖口，可打开「取物口」3D 旋转试玩并拖入 52 层木质展示书架。
   - 每关内置任务图卡与语音朗读；每抓满 6 件通关即可获得一枚带编号（`No. 001` – `No. 052`）的 3D 镭射纪念牌（支持裸眼 3D 光影倾斜与翻面查看）。
-- **家长设置与英语启蒙学习模式（M1）**
+- **家长设置与分级启蒙学习模式（4.5 岁 → 6 岁+）**
   - 首页底部「家长设置」支持 4 位 PIN 码保护（含恢复码与本机 Touch ID / Face ID 锁屏验证），可独立调节投币限次额度与抓中概率（0%–100%，步进 5%）。
-  - 内置可插拔学习引擎（`web/edu/`）：默认「关闭（纯玩）」与原版 100% 一致；开启「**英语启蒙 L1（4.5岁）**」后，机台顶部弹出英语定向寻宝目标（含 316 款玩具地道英文词、童趣短句与图片小提示），同一目标连续失败 2 次自动触发 3D 金色呼吸光圈与第 3 次 100% 防挫败保底，抓中弹出 3 秒磨耳朵图卡并支持本地麦克风 VAD 跟读声控鼓励，家长端支持今日待巩固词展示与 JSON 进度备份/导入（独立存放在 `toy-park-edu-v1` 中）。
+  - 内置可插拔学习引擎（`web/edu/`，学习进度独立存放在 `toy-park-edu-v1`），提供 4 档可切换模式：**关闭（纯玩）**、**英语启蒙 L1**（听词定向抓娃 + 3 秒磨耳朵跟读图卡）、**数学专注 L1**（5 以内实物点数/加法抓娃）、**双语进阶 L2**（双属性英文指令 + Phonics 首音素提示 + 10 以内实物加减）。
+  - 配套 **3D 防挫败金色光圈**（同目标连失 2 次触发第 3 次 100% 保底）、**数学「魔法赚币机」**（限币归零时实物看图答题赢 3 枚币）、**「超级爪力充能」**（快问快答激活金色超级爪，本次抓中率锁定 100%），以及家长端「今日待巩固」与 JSON 进度导出/导入。
 
 ---
 
@@ -85,7 +86,7 @@ npm ci
 
 ```bash
 npm run build:mac
-# 产物输出到 dist/PocketClaw-macOS-v3.2.1.dmg 与 dist/PocketClaw-macOS-v3.2.1.zip
+# 产物输出到 dist/PocketClaw-macOS-v3.3.0.dmg 与 dist/PocketClaw-macOS-v3.3.0.zip
 ```
 
 或直接用 Xcode 打开 `macOS/PocketClawMac.xcodeproj`，选择 `PocketClawMac` Scheme 点击 Run。
@@ -106,6 +107,21 @@ sh scripts/build-ios.sh <DEVICE_UDID>
 
 ```bash
 node bundle.mjs dist/toy-claw-park.html
+```
+
+### 4. 按需生成离线高清英语配音包（可选）
+
+普通单文件 HTML 默认使用系统内置 `speechSynthesis` 离线播报，保持单文件体积精简。如需为 macOS / iPad / Android 原生包内置神经网络高清童声配音，可按需运行增量脚本（读取全部 316 款玩具词条并生成 `web/assets/edu-voices/` 与 `web/edu/voice-manifest.json`）：
+
+```bash
+# 免费 Edge 神经网络语音（需先 pip3 install edge-tts）
+node art/generate-edu-voices.mjs --provider=edge --voice=en-US-AnaNeural --format=m4a
+
+# 或使用 OpenAI TTS
+OPENAI_API_KEY=sk-... node art/generate-edu-voices.mjs --provider=openai --voice=nova --format=both
+
+# 打包原生 iPad/macOS 时显式内联已生成的离线语音包
+TOY_CLAW_INCLUDE_EDU_VOICES=1 sh scripts/build-ios.sh
 ```
 
 ---

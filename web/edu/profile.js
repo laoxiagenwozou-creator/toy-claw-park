@@ -1,7 +1,9 @@
 import {EDU_CATALOG} from './catalog.js';
 
 export const EDU_STORAGE_KEY='toy-park-edu-v1';
-export const EDU_MODES={OFF:'off',EN_L1:'en-l1'};
+export const EDU_MODES={OFF:'off',EN_L1:'en-l1',MATH_L1:'math-l1',MIX_L2:'mix-l2'};
+export const EDU_MODE_LIST=[EDU_MODES.OFF,EDU_MODES.EN_L1,EDU_MODES.MATH_L1,EDU_MODES.MIX_L2];
+const VALID_MODES=new Set(EDU_MODE_LIST);
 
 function todayKey(){
   const d=new Date();
@@ -14,7 +16,7 @@ function fresh(){
     mode:EDU_MODES.OFF,
     vad:true,
     words:{},
-    totals:{targetHits:0,wrongHits:0,spoken:0},
+    totals:{targetHits:0,wrongHits:0,spoken:0,mathSolved:0,coinsEarned:0,superCharged:0},
   };
 }
 
@@ -23,10 +25,10 @@ function nonNegInt(n){return Number.isSafeInteger(n)&&n>=0;}
 function sanitize(raw){
   const base=fresh();
   if(!raw||typeof raw!=='object')return base;
-  if(raw.mode===EDU_MODES.EN_L1)base.mode=EDU_MODES.EN_L1;
+  if(VALID_MODES.has(raw.mode))base.mode=raw.mode;
   if(typeof raw.vad==='boolean')base.vad=raw.vad;
   if(raw.totals&&typeof raw.totals==='object'){
-    for(const k of ['targetHits','wrongHits','spoken']){
+    for(const k of ['targetHits','wrongHits','spoken','mathSolved','coinsEarned','superCharged']){
       const n=raw.totals[k];
       if(nonNegInt(n))base.totals[k]=n;
     }
@@ -51,11 +53,14 @@ function sanitize(raw){
 export function validateProfileSchema(raw){
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return '存档内容必须是 JSON 对象。';
   if(raw.version!==1)return '不支持的存档版本。';
-  if(raw.mode!==EDU_MODES.OFF&&raw.mode!==EDU_MODES.EN_L1)return '学习模式字段无效。';
+  if(!VALID_MODES.has(raw.mode))return '学习模式字段无效。';
   if(typeof raw.vad!=='boolean')return '声控开关字段无效。';
   if(!raw.totals||typeof raw.totals!=='object'||Array.isArray(raw.totals))return '统计汇总字段缺失。';
   for(const k of ['targetHits','wrongHits','spoken']){
     if(!nonNegInt(raw.totals[k]))return `统计字段 ${k} 必须为非负整数。`;
+  }
+  for(const k of ['mathSolved','coinsEarned','superCharged']){
+    if(raw.totals[k]!==undefined&&!nonNegInt(raw.totals[k]))return `统计字段 ${k} 必须为非负整数。`;
   }
   if(!raw.words||typeof raw.words!=='object'||Array.isArray(raw.words))return '词汇进度字段缺失。';
   for(const [id,entry] of Object.entries(raw.words)){
@@ -100,7 +105,7 @@ export function createEduProfile(){
     isActive(){return data.mode!==EDU_MODES.OFF;},
     vadEnabled(){return data.vad;},
     setConfig({mode,vad}){
-      if(mode===EDU_MODES.OFF||mode===EDU_MODES.EN_L1)data.mode=mode;
+      if(VALID_MODES.has(mode))data.mode=mode;
       if(typeof vad==='boolean')data.vad=vad;
       save();
     },
@@ -130,6 +135,15 @@ export function createEduProfile(){
       const w=ensure(id);
       w.spoken++;w.lastAt=Date.now();
       data.totals.spoken++;
+      save();
+    },
+    recordMathSolved(coinsAwarded=0){
+      data.totals.mathSolved=(data.totals.mathSolved||0)+1;
+      if(coinsAwarded>0)data.totals.coinsEarned=(data.totals.coinsEarned||0)+coinsAwarded;
+      save();
+    },
+    recordSuperCharge(){
+      data.totals.superCharged=(data.totals.superCharged||0)+1;
       save();
     },
     priority(id,now=Date.now()){
@@ -174,6 +188,9 @@ export function createEduProfile(){
         targetHits:data.totals.targetHits,
         wrongHits:data.totals.wrongHits,
         spoken:data.totals.spoken,
+        mathSolved:data.totals.mathSolved||0,
+        coinsEarned:data.totals.coinsEarned||0,
+        superCharged:data.totals.superCharged||0,
         recent,
         reviewWords,
       };
@@ -196,7 +213,7 @@ export function createEduProfile(){
     },
     resetProgress(){
       data.words={};
-      data.totals={targetHits:0,wrongHits:0,spoken:0};
+      data.totals={targetHits:0,wrongHits:0,spoken:0,mathSolved:0,coinsEarned:0,superCharged:0};
       save();
     },
   };

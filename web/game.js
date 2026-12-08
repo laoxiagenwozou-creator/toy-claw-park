@@ -76,7 +76,7 @@ function run(){
   let garage,stage=null,board=null,mode='menu',busy=false,tween=null,spin=null,mustDraw=true,announced=false;
   let coinPending=false,grabPhase='';
   const wallet=createWallet(refresh);
-  const edu=createEduEngine({sound,renderPortrait:paintPortrait});
+  const edu=createEduEngine({sound,renderPortrait:paintPortrait,wallet,onVisualChange:()=>{arm.superClaw=edu.isSuperClaw();refresh();}});
   bindCatchSettings(wallet,()=>mode==='menu'&&!busy);
   function navigateUI(dx,dy){
     if(mode==='menu'){
@@ -188,16 +188,18 @@ function run(){
     }
     const family=wallet.info(),locked=mode!=='play'||busy||coinPending||!count||!family.ready;
     const needsCoin=family.ready&&family.limited&&!family.inserted;
-    const grabButton=$('grab'),label=grabPhase||(coinPending?'投币中':!locked&&needsCoin?(family.coins?'先投币':'币用完啦'):'抓！');
-    grabButton.disabled=locked||needsCoin;
-    $('grab-control').classList.toggle('needs-coin',!locked&&needsCoin);
+    const canEarnCoins=!locked&&needsCoin&&!family.coins&&edu.isActive();
+    const grabButton=$('grab'),label=grabPhase||(coinPending?'投币中':!locked&&needsCoin?(family.coins?'先投币':canEarnCoins?'去赚币':'币用完啦'):'抓！');
+    grabButton.disabled=locked||(needsCoin&&!canEarnCoins);
+    $('grab-control').classList.toggle('needs-coin',!locked&&needsCoin&&!canEarnCoins);
     grabButton.classList.toggle('has-caption',label!=='抓！');
     grabButton.setAttribute('aria-label',label==='抓！'?'下爪抓玩具':label);
     $('grab-label').textContent=label;
     const slot=$('coin-insert');slot.hidden=family.ready&&!family.limited;
-    slot.disabled=locked||family.inserted||!family.coins;
+    slot.disabled=locked||family.inserted||(!family.coins&&!canEarnCoins);
     slot.classList.toggle('funded',family.inserted);
-    $('coin-action').textContent=!family.ready?'等一下':family.inserted?'已投币':coinPending?'投币中':family.coins?'投币':'币用完了';
+    slot.classList.toggle('can-earn',canEarnCoins);
+    $('coin-action').textContent=!family.ready?'等一下':family.inserted?'已投币':coinPending?'投币中':family.coins?'投币':canEarnCoins?'魔法赚币':'币用完了';
     $('coin-balance').textContent=family.error?'读取失败':!family.ready?'读取中':'余 '+Math.max(0,family.coins-Number(family.inserted))+' 枚';
     if(mode==='play'&&family.ready&&!busy&&$('help').textContent==='正在读取本机游戏币'){
       $('help').textContent=needsCoin?coinHint(family):stageHint()+'，再按「抓！」';
@@ -206,6 +208,8 @@ function run(){
     $('restock').hidden=!board||count>LOW_STOCK;
     $('machine').classList.toggle('has-coin-and-refill',!slot.hidden&&!$('restock').hidden);
     $('restock').disabled=busy||mode!=='play';$('menu-button').disabled=busy;
+    edu.onBusyChange(busy||mode!=='play');
+    arm.superClaw=edu.isSuperClaw();
     for(const id of ['previous-bay','next-bay'])$(id).disabled=busy||mode!=='play';
     room?.sync();
     mustDraw=true;
@@ -419,7 +423,12 @@ function run(){
     say(lift?'玩具滑下来了':'玩具滚开了',retryHint('看看它停在哪里，再瞄一次'));
   }
   async function insertCoin(){
-    if(mode!=='play'||busy||coinPending||!remaining(board))return;
+    if(mode!=='play'||busy||coinPending||edu.isCardOpen()||!remaining(board))return;
+    const family=wallet.info();
+    if(family.ready&&family.limited&&!family.inserted&&!family.coins&&edu.isActive()){
+      edu.openCoinMachine();
+      return;
+    }
     coinPending=true;say('正在投币');refresh();sound.unlock();
     try{
       if(await wallet.insert()){sound.effect('coin');say('投币成功','瞄准玩具，再按「抓！」');}
@@ -433,6 +442,10 @@ function run(){
     const family=wallet.info();
     if(!family.ready)return;
     if(family.limited&&!family.inserted){
+      if(!family.coins&&edu.isActive()){
+        edu.openCoinMachine();
+        return;
+      }
       say(family.coins?'先投一枚币':'游戏币用完啦',coinHint(family));
       if(family.coins)$('coin-insert').focus({preventScroll:true});
       return;
@@ -563,7 +576,7 @@ function run(){
       const startOpen=arm.open;
       await animate(.22,t=>{arm.open=mix(startOpen,IDLE_OPEN,t);});
     }
-    sound.effect('home');return earnedMedal;
+    sound.effect('home');edu.consumeSuperClaw();return earnedMedal;
   }
   function supply(b){
     const toys=[];

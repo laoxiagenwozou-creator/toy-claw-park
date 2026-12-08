@@ -129,8 +129,142 @@
 .edu-io-note.is-error{color:#b03a2e}
 #edu-reset{margin-left:auto;min-height:32px;padding:4px 8px;font-size:12px;background:transparent;color:#944132;text-decoration:underline}
 
+/* Phonics badge & Math mission dots in HUD / Flashcard */
+.edu-phonics-badge{
+  display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;
+  background:#e4f4f1;border:1.5px solid #5ca79a;color:#1f6158;
+  font-size:clamp(11px,1.6dvh,13px);font-weight:850;white-space:nowrap;
+}
+.edu-math-dots{display:inline-flex;align-items:center;gap:3px;vertical-align:middle}
+.edu-math-dots i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e69b29;box-shadow:0 1px 0 #a36a15}
+.edu-math-dots .edu-dot-plus{font-size:12px;font-weight:900;color:#307e72;margin:0 2px;font-style:normal}
+.edu-card-phonics{
+  display:inline-flex;align-items:center;gap:6px;width:fit-content;padding:3px 10px;
+  border-radius:999px;background:#e4f4f1;border:1.5px solid #5ca79a;
+  font-size:13px;font-weight:850;color:#1f6158;
+}
+
+/* Super Claw Charge Button inside Console Bar (never obscures joystick) */
+.console-bar.has-edu-super{grid-template-columns:repeat(5,minmax(0,1fr))}
+.edu-super-btn{
+  background:linear-gradient(#fff3c4,#f8d16a);border-color:#c98a1e;color:#5a3706;
+  box-shadow:0 2px 0 #a16b14;font-weight:850;
+}
+.edu-super-btn[data-charged="true"]{
+  background:linear-gradient(#ffe680,#e69b29);border-color:#fff6c2;color:#3a2100;
+  box-shadow:0 0 0 2px #ffd86b88,0 2px 0 #945e0d;
+  animation:edu-gold-glow 1.2s ease-in-out infinite;
+}
+.grab.is-super-claw{
+  border-color:#ffe787;
+  background:linear-gradient(#ffd662,#e69b29 58%,#c67a14);
+  color:#382000;
+  box-shadow:inset 0 2px #fff6c2,inset 0 -3px #9e5f0d,0 0 0 3px #ffe07277,0 4px #7b4a0a,0 6px 12px #0f202666;
+}
+.coin-slot.can-earn{
+  background:linear-gradient(#fff2ba,#f4c454);border-color:#c8871c;color:#4f3104;
+  box-shadow:inset 0 1px 0 #fffcef,0 0 0 2px #ffd86b77,0 3px 0 #9b6a15;
+}
+
+/* Magic Coin Machine & Super Claw Quiz Modals */
+.edu-modal-veil{
+  position:fixed;inset:0;z-index:12;display:grid;place-items:center;padding:12px;
+  background:#18323688;backdrop-filter:blur(5px);
+}
+.edu-math-card{
+  position:relative;overflow:hidden;width:min(94vw,560px);max-height:94dvh;overflow-y:auto;
+  display:grid;gap:clamp(10px,1.8dvh,16px);text-align:center;
+  padding:clamp(14px,2.8dvh,24px) clamp(16px,2.8vw,28px);
+  border:4px solid #fffcf0;border-radius:27px;
+  background:radial-gradient(ellipse at 18% 0%,#fffdf5,transparent 56%),#fff9e9;
+  color:#263f40;box-shadow:0 8px 0 #b17d50,0 22px 48px #142a3066;
+  animation:edu-pop .26s cubic-bezier(.2,.85,.3,1.08) both;
+}
+.edu-math-card.is-win{border-color:#ffd668;box-shadow:0 8px 0 #d48e28,0 0 0 4px #ffe58f88,0 22px 48px #142a3066}
+.edu-math-head{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.edu-math-title{margin:0;font-size:clamp(18px,3.2dvh,26px);font-weight:900;color:#263f40;display:flex;align-items:center;gap:7px}
+.edu-coin-icon{
+  display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;flex:none;
+  background:radial-gradient(circle at 35% 30%,#fff7c2,#f7c948 62%,#d48b1b);
+  border:2px solid #b87914;color:#7a4a06;font-size:15px;box-shadow:0 2px 0 #9b640f;
+}
+.edu-math-reward{
+  display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;
+  background:#fde5a2;border:1.5px solid #e69b29;color:#6c4106;font-size:13px;font-weight:900;
+}
+.edu-math-tools{display:flex;align-items:center;gap:6px}
+.edu-math-close{
+  min-width:36px;min-height:36px;border-radius:12px;border:1.5px solid #cdba90;
+  background:#fff4dd;color:#263f40;font-size:20px;font-weight:850;line-height:1;
+}
+.edu-math-stage{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:clamp(8px,1.4vw,14px);
+  min-height:clamp(84px,16dvh,126px);padding:clamp(10px,1.8dvh,16px);
+  border-radius:18px;background:radial-gradient(circle,#fffef8 30%,#f5e6c2 100%);
+  border:2px solid #e3cb98;box-shadow:inset 0 2px 6px #fff;
+}
+.edu-math-group{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;max-width:100%}
+.edu-math-item{
+  position:relative;display:grid;place-items:center;
+  width:clamp(46px,9.5dvh,68px);height:clamp(46px,9.5dvh,68px);
+  border-radius:14px;background:#fffaf0;border:1.5px solid #e2cca0;
+  box-shadow:0 2px 0 #c9ae79;transition:transform .2s ease,opacity .2s ease;
+}
+.edu-math-item .portrait{width:86%;height:86%}
+.edu-math-item.is-removed{opacity:.38;border-style:dashed;border-color:#d9604d;background:#fff1ed}
+.edu-math-item.is-removed::after{
+  content:"✕";position:absolute;inset:0;display:grid;place-items:center;
+  color:#d9604d;font-size:clamp(22px,4dvh,30px);font-weight:950;text-shadow:0 1px 0 #fff;
+}
+.edu-math-item.is-count-pulse{transform:scale(1.14);border-color:#e69b29;box-shadow:0 0 0 3px #ffd966aa}
+.edu-math-op{
+  display:grid;place-items:center;width:clamp(34px,6dvh,44px);height:clamp(34px,6dvh,44px);
+  border-radius:50%;background:#307e72;color:#fffaf0;font-size:clamp(20px,3.6dvh,28px);font-weight:950;
+  box-shadow:0 2px 0 #1f534b;
+}
+.edu-math-prompt{margin:0;font-size:clamp(15px,2.4dvh,19px);font-weight:850;color:#263f40}
+.edu-math-sub{margin:-6px 0 0;font-size:clamp(12px,1.85dvh,14px);font-weight:750;color:#546862}
+.edu-math-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1.5vw,14px)}
+.edu-math-choice{
+  display:grid;justify-items:center;align-content:center;gap:6px;
+  min-height:clamp(74px,13.5dvh,102px);padding:8px 6px;
+  border:2.5px solid #cdba90;border-radius:18px;
+  background:linear-gradient(#fffdf6,#f6e8c8);color:#263f40;
+  box-shadow:0 4px 0 #b89a68;transition:transform .14s ease,border-color .14s ease;
+}
+.edu-math-choice:active{transform:translateY(2px)}
+.edu-choice-num{font-size:clamp(26px,4.8dvh,38px);font-weight:950;line-height:1;color:#263f40}
+.edu-choice-dots{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;max-width:74px}
+.edu-choice-dots i{display:block;width:8px;height:8px;border-radius:50%;background:#307e72}
+.edu-math-choice.is-wrong{border-color:#d9604d;background:#fff0ec;animation:edu-shake .42s ease}
+.edu-math-choice.is-correct{border-color:#307e72;background:#ddf4ee;box-shadow:0 4px 0 #1f534b,0 0 0 3px #67c2b388}
+
+/* Super Charge 2-choice English listening cards */
+.edu-listen-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,2vw,16px)}
+.edu-listen-card{
+  display:grid;justify-items:center;gap:6px;padding:12px 10px;
+  border:2.5px solid #cdba90;border-radius:18px;background:#fffdf6;
+  box-shadow:0 4px 0 #b89a68;
+}
+.edu-listen-card .portrait{width:clamp(74px,15dvh,108px);height:clamp(74px,15dvh,108px)}
+.edu-listen-card.is-wrong{border-color:#d9604d;background:#fff0ec;animation:edu-shake .42s ease}
+.edu-listen-card.is-correct{border-color:#e69b29;background:#fff4cc;box-shadow:0 4px 0 #b07314,0 0 0 3px #ffd96699}
+
+/* Animated Falling Coins Overlay inside Magic Coin Machine */
+.edu-coin-shower{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.edu-coin-drop{
+  position:absolute;top:-36px;width:36px;height:36px;border-radius:50%;
+  display:grid;place-items:center;font-weight:950;font-size:18px;color:#7a4a06;
+  background:radial-gradient(circle at 35% 30%,#fff7c2,#f7c948 60%,#d48b1b);
+  border:2.5px solid #fff3b0;box-shadow:0 3px 8px #5e3b0555;
+  animation:edu-coin-fall .85s cubic-bezier(.25,.75,.4,1) forwards;
+}
+
 @keyframes edu-pop{from{opacity:0;transform:scale(.92) translateY(10px)}to{opacity:1;transform:none}}
 @keyframes edu-pulse{0%,100%{transform:translateX(-50%) scale(1)}40%{transform:translateX(-50%) scale(1.05)}}
+@keyframes edu-shake{0%,100%{transform:translateX(0)}22%{transform:translateX(-7px)}46%{transform:translateX(7px)}70%{transform:translateX(-4px)}88%{transform:translateX(4px)}}
+@keyframes edu-gold-glow{0%,100%{box-shadow:0 0 0 2px #ffd86b66,0 2px 0 #945e0d}50%{box-shadow:0 0 0 5px #ffe588aa,0 2px 0 #945e0d}}
+@keyframes edu-coin-fall{0%{transform:translateY(0) scale(.7) rotate(0deg);opacity:1}70%{opacity:1}100%{transform:translateY(290px) scale(1.08) rotate(360deg);opacity:0}}
 @media(max-height:470px){
   .edu-prompt{top:38px;padding:3px 8px;border-radius:14px}
   .edu-speak-btn,.edu-icon-btn{min-width:28px;min-height:28px;font-size:12px}
@@ -139,8 +273,10 @@
   .edu-card-word{font-size:22px}
   .edu-card-phrase{font-size:13px}
   .edu-card-actions button{min-height:32px;padding:4px 9px;font-size:12px}
+  .edu-math-card{padding:10px 14px;gap:8px;border-radius:20px}
+  .edu-math-choice{min-height:60px}
 }
 @media(prefers-reduced-motion:reduce){
-  .edu-card,.edu-prompt.is-nudge{animation:none}
+  .edu-card,.edu-prompt.is-nudge,.edu-math-card,.edu-math-choice.is-wrong,.edu-listen-card.is-wrong,.edu-super-btn[data-charged="true"],.edu-coin-drop{animation:none}
   .edu-waves i{transition:none}
 }

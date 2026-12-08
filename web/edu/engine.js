@@ -1,24 +1,36 @@
 import {eduMeta} from './catalog.js';
-import {createEduProfile,EDU_MODES} from './profile.js';
+import {createEduProfile,EDU_MODES,EDU_MODE_LIST} from './profile.js';
 import {createVAD} from './vad.js';
 import {createEduUI} from './ui.js';
 import {createTargetHalo} from './halo.js';
+import {buildL2Instruction,buildMathMission,generateMathQuestion,generateSuperQuiz} from './math.js';
 
 const CHEERS=['Awesome!','Great job!','Super star!','Way to go!'];
+const VALID_MODES=new Set(EDU_MODE_LIST);
 
-export function createEduEngine({sound,renderPortrait}){
+function titleCase(str){
+  return String(str||'').replace(/\b[a-z]/g,ch=>ch.toUpperCase());
+}
+
+export function createEduEngine({sound,renderPortrait,wallet=null,onVisualChange=null}){
   const profile=createEduProfile();
   const vad=createVAD();
   const ui=createEduUI({renderPortrait});
   const halo=createTargetHalo();
 
   let currentStage=null,currentToys=[],targetKind=null,missStreak=0;
-  let promptTimer=0,cardTimer=0,cardActive=false,cardKind=null,cardSpoken=false,cheerIndex=0;
+  let currentL2=null,currentMath=null;
+  let superClaw=false;
+  let promptTimer=0,cardTimer=0,modalTimer=0;
+  let cardActive=false,cardKind=null,cardSpoken=false,cardSpokenText='',cardAudioUrl=null,cheerIndex=0;
+  let coinActive=false,coinQuestion=null,coinSolved=false;
+  let superActive=false,superQuiz=null,superSolved=false;
   let draftMode=profile.mode(),draftVad=profile.vadEnabled();
 
   function clearTimers(){
     if(promptTimer){clearTimeout(promptTimer);promptTimer=0;}
     if(cardTimer){clearTimeout(cardTimer);cardTimer=0;}
+    if(modalTimer){clearTimeout(modalTimer);modalTimer=0;}
   }
 
   function liveToys(toys){
@@ -36,18 +48,23 @@ export function createEduEngine({sound,renderPortrait}){
     return liveToys(toys).find(t=>t.kind===targetKind)||null;
   }
 
+  function syncSuperUI(disabled=false){
+    const active=profile.isActive()&&Boolean(currentStage);
+    ui.syncSuperButton({visible:active,charged:superClaw,disabled});
+  }
+
   function syncHalo(){
-    if(!profile.isActive()||!targetKind||missStreak<2||cardActive){
+    if(!profile.isActive()||!targetKind||missStreak<2||cardActive||coinActive||superActive){
       halo.clear();
-      ui.setPromptMeta({missStreak,halo:false});
+      ui.setPromptMeta({missStreak,halo:false,mode:profile.mode()});
       return;
     }
     const toy=findTargetToy();
     if(toy&&halo.attach(toy)){
-      ui.setPromptMeta({missStreak,halo:true});
+      ui.setPromptMeta({missStreak,halo:true,mode:profile.mode()});
     }else{
       halo.clear();
-      ui.setPromptMeta({missStreak,halo:false});
+      ui.setPromptMeta({missStreak,halo:false,mode:profile.mode()});
     }
   }
 
@@ -62,26 +79,75 @@ export function createEduEngine({sound,renderPortrait}){
 
   function speakPrompt(kind,prefix='Find the'){
     if(!kind||!profile.isActive())return;
+    const mode=profile.mode();
     const meta=eduMeta(kind);
+    if(mode===EDU_MODES.MATH_L1&&currentMath&&currentMath.kind===kind){
+      sound.speak({text:currentMath.spoken,lang:'en-US',rate:.88,pitch:1.08});
+      return;
+    }
+    if(mode===EDU_MODES.MIX_L2){
+      const l2=currentL2||buildL2Instruction(meta);
+      sound.speak({text:`${prefix} ${l2.phrase}!`,lang:'en-US',rate:.88,pitch:1.08});
+      return;
+    }
     sound.speak({text:`${prefix} ${meta.en}!`,lang:'en-US',audioUrl:meta.audio,rate:.88,pitch:1.08});
+  }
+
+  function renderCurrentPrompt(){
+    if(!targetKind||!profile.isActive()){ui.hidePrompt();return;}
+    const mode=profile.mode();
+    const meta=eduMeta(targetKind);
+    if(mode===EDU_MODES.MATH_L1){
+      if(!currentMath||currentMath.kind!==targetKind)currentMath=buildMathMission(targetKind);
+      ui.showPrompt({
+        kind:targetKind,
+        kicker:'Math',
+        word:currentMath.badge,
+        dots:{a:currentMath.dotsA,b:currentMath.dotsB},
+        alwaysShowHint:true,
+      });
+    }else if(mode===EDU_MODES.MIX_L2){
+      currentL2=buildL2Instruction(meta);
+      ui.showPrompt({
+        kind:targetKind,
+        kicker:'Find L2',
+        word:currentL2.display,
+        phonics:currentL2.phonics,
+        alwaysShowHint:false,
+      });
+    }else{
+      currentL2=null;
+      currentMath=null;
+      ui.showPrompt({
+        kind:targetKind,
+        kicker:'Find',
+        word:titleCase(meta.en),
+        alwaysShowHint:false,
+      });
+    }
+    ui.setPromptMeta({missStreak,halo:halo.isActive(),mode});
   }
 
   function assignTarget(toys,{speak=true,exclude=null,delayMs=0,prefix='Find the'}={}){
     currentToys=toys||[];
     halo.clear();
     missStreak=0;
-    if(!profile.isActive()){targetKind=null;ui.hidePrompt();return;}
+    currentL2=null;
+    currentMath=null;
+    if(!profile.isActive()){targetKind=null;ui.hidePrompt();syncSuperUI();return;}
     const next=pickTarget(currentToys,exclude);
     targetKind=next;
     if(!next){ui.hidePrompt();return;}
-    const meta=eduMeta(next);
     profile.recordExposure(next);
-    ui.showPrompt(next,meta);
-    ui.setPromptMeta({missStreak:0,halo:false});
+    renderCurrentPrompt();
+    ui.setPromptMeta({missStreak:0,halo:false,mode:profile.mode()});
     if(speak){
       if(promptTimer)clearTimeout(promptTimer);
       if(delayMs>0){
-        promptTimer=setTimeout(()=>{promptTimer=0;if(currentStage&&targetKind===next&&!cardActive)speakPrompt(next,prefix);},delayMs);
+        promptTimer=setTimeout(()=>{
+          promptTimer=0;
+          if(currentStage&&targetKind===next&&!cardActive&&!coinActive&&!superActive)speakPrompt(next,prefix);
+        },delayMs);
       }else{
         speakPrompt(next,prefix);
       }
@@ -96,7 +162,31 @@ export function createEduEngine({sound,renderPortrait}){
     syncHalo();
   }
 
+  function closeCoinMachine(){
+    if(!coinActive)return;
+    coinActive=false;
+    coinQuestion=null;
+    coinSolved=false;
+    if(modalTimer){clearTimeout(modalTimer);modalTimer=0;}
+    sound.stopSpeech();
+    ui.hideCoinMachine();
+    syncHalo();
+  }
+
+  function closeSuperQuiz(){
+    if(!superActive)return;
+    superActive=false;
+    superQuiz=null;
+    superSolved=false;
+    if(modalTimer){clearTimeout(modalTimer);modalTimer=0;}
+    sound.stopSpeech();
+    ui.hideSuperQuiz();
+    syncHalo();
+  }
+
   function closeCard({askNext=true}={}){
+    if(coinActive){closeCoinMachine();return;}
+    if(superActive){closeSuperQuiz();return;}
     if(!cardActive)return;
     cardActive=false;
     if(cardTimer){clearTimeout(cardTimer);cardTimer=0;}
@@ -108,7 +198,7 @@ export function createEduEngine({sound,renderPortrait}){
         if(!targetKind||!available.includes(targetKind)){
           assignTarget(currentToys,{speak:true,delayMs:260,prefix:'Now find the'});
         }else{
-          ui.showPrompt(targetKind,eduMeta(targetKind));
+          renderCurrentPrompt();
           syncHalo();
         }
       }else{
@@ -118,6 +208,86 @@ export function createEduEngine({sound,renderPortrait}){
         ui.hidePrompt();
       }
     }
+  }
+
+  function activateSuperClaw(){
+    if(!profile.isActive())return false;
+    superClaw=true;
+    profile.recordSuperCharge();
+    syncSuperUI();
+    onVisualChange?.();
+    return true;
+  }
+
+  function consumeSuperClaw(){
+    if(!superClaw)return false;
+    superClaw=false;
+    syncSuperUI();
+    onVisualChange?.();
+    return true;
+  }
+
+  function openCoinMachine(){
+    if(!profile.isActive()||coinActive||cardActive||superActive)return false;
+    vad.prepare();
+    if(promptTimer){clearTimeout(promptTimer);promptTimer=0;}
+    if(modalTimer){clearTimeout(modalTimer);modalTimer=0;}
+    sound.stopSpeech();
+    halo.clear();
+    const level=profile.mode()===EDU_MODES.MIX_L2?2:1;
+    coinQuestion=generateMathQuestion({level,pool:liveKinds(currentToys)});
+    coinActive=true;
+    coinSolved=false;
+    ui.showCoinMachine(coinQuestion,async(picked,btn)=>{
+      if(!coinActive||coinSolved||!coinQuestion)return;
+      if(picked===coinQuestion.answer){
+        coinSolved=true;
+        ui.celebrateCoinWin(btn);
+        sound.effect('coin');
+        let awarded=false;
+        try{awarded=Boolean(await wallet?.earnCoins?.(3));}catch{awarded=false;}
+        profile.recordMathSolved(awarded?3:0);
+        sound.speak({text:'Awesome! Three coins for you!',lang:'en-US',rate:.92,pitch:1.12});
+        onVisualChange?.();
+        modalTimer=setTimeout(()=>closeCoinMachine(),1200);
+      }else{
+        ui.markCoinWrong(btn,coinQuestion);
+        sound.speak({text:coinQuestion.explainEn,lang:'en-US',rate:.86,pitch:1.06});
+      }
+    });
+    sound.speak({text:coinQuestion.promptEn,lang:'en-US',rate:.88,pitch:1.08});
+    return true;
+  }
+
+  function openSuperQuiz(){
+    if(!profile.isActive()||!currentStage||superClaw||superActive||coinActive||cardActive)return false;
+    vad.prepare();
+    if(promptTimer){clearTimeout(promptTimer);promptTimer=0;}
+    if(modalTimer){clearTimeout(modalTimer);modalTimer=0;}
+    sound.stopSpeech();
+    halo.clear();
+    superQuiz=generateSuperQuiz({mode:profile.mode(),pool:liveKinds(currentToys),targetKind});
+    superActive=true;
+    superSolved=false;
+    ui.showSuperQuiz(superQuiz,(picked,btn)=>{
+      if(!superActive||superSolved||!superQuiz)return;
+      const right=superQuiz.kind==='listen'?picked===superQuiz.answerKind:picked===superQuiz.question.answer;
+      if(right){
+        superSolved=true;
+        ui.celebrateSuperWin(btn);
+        sound.effect('win');
+        if(superQuiz.kind==='math')profile.recordMathSolved(0);
+        activateSuperClaw();
+        sound.speak({text:'Super claw ready! Go grab it!',lang:'en-US',rate:.94,pitch:1.12});
+        modalTimer=setTimeout(()=>closeSuperQuiz(),920);
+      }else{
+        ui.markSuperWrong(btn,superQuiz);
+        const line=superQuiz.kind==='math'?superQuiz.question.explainEn:superQuiz.spoken;
+        sound.speak({text:line,lang:'en-US',rate:.86,pitch:1.06});
+      }
+    });
+    sound.speak({text:superQuiz.spoken,lang:'en-US',audioUrl:superQuiz.audioUrl||null,rate:.88,pitch:1.08});
+    return true;
   }
 
   function celebrateVoice(){
@@ -167,7 +337,7 @@ export function createEduEngine({sound,renderPortrait}){
     });
   }
 
-  function openCatchCard(kind,isTarget){
+  function openCatchCard(kind,isTarget,missionSnap=null){
     if(promptTimer){clearTimeout(promptTimer);promptTimer=0;}
     if(cardTimer){clearTimeout(cardTimer);cardTimer=0;}
     vad.stop({silent:true});
@@ -175,15 +345,23 @@ export function createEduEngine({sound,renderPortrait}){
     cardActive=true;
     cardKind=kind;
     cardSpoken=false;
+    const mode=profile.mode();
     const meta=eduMeta(kind);
+    const l2=mode===EDU_MODES.MIX_L2?buildL2Instruction(meta):null;
+    const mathLine=mode===EDU_MODES.MATH_L1&&missionSnap?missionSnap.cardLine:null;
     const totalMs=profile.vadEnabled()&&vad.isSupported()?5200:3400;
-    ui.showCard({kind,meta,isTarget,durationMs:totalMs});
-    // Speak word + playful phrase, then activate VAD right after speech finishes
-    // so device speakers never self-trigger the microphone.
+    cardSpokenText=l2?`${l2.phrase}! ${meta.phrase}`:mathLine?`${missionSnap.spoken}`:`${meta.en}! ${meta.phrase}`;
+    cardAudioUrl=mode===EDU_MODES.EN_L1?meta.audio:null;
+    ui.showCard({
+      kind,meta,isTarget,durationMs:totalMs,
+      titleOverride:l2?l2.display:null,
+      phraseOverride:mathLine||null,
+      phonics:l2?l2.phonics:null,
+    });
     sound.speak({
-      text:`${meta.en}! ${meta.phrase}`,
+      text:cardSpokenText,
       lang:'en-US',
-      audioUrl:meta.audio,
+      audioUrl:cardAudioUrl,
       rate:.88,
       pitch:1.08,
       onEnd:()=>{
@@ -225,24 +403,41 @@ export function createEduEngine({sound,renderPortrait}){
   // Bind UI & parent settings interactions
   ui.bindEvents({
     onReplay:()=>{vad.prepare();if(targetKind){ui.pulsePrompt();speakPrompt(targetKind,'Find the');}},
-    onHint:()=>{vad.prepare();if(targetKind){ui.revealHint(2500);speakPrompt(targetKind,'Look! Find the');}},
+    onHint:()=>{
+      vad.prepare();
+      if(!targetKind)return;
+      ui.revealHint(2500);
+      if(profile.mode()===EDU_MODES.MIX_L2&&currentL2){
+        sound.speak({text:currentL2.hintSpoken,lang:'en-US',rate:.86,pitch:1.08});
+      }else{
+        speakPrompt(targetKind,'Look! Find the');
+      }
+    },
     onSkip:()=>{
       vad.prepare();
       if(!profile.isActive()||!currentStage)return;
       assignTarget(currentToys,{speak:true,exclude:targetKind,prefix:'Find the'});
     },
+    onSuperOpen:()=>openSuperQuiz(),
+    onSuperSpeak:()=>{
+      if(superActive&&superQuiz)sound.speak({text:superQuiz.spoken,lang:'en-US',audioUrl:superQuiz.audioUrl||null,rate:.88,pitch:1.08});
+    },
+    onSuperClose:()=>closeSuperQuiz(),
+    onCoinSpeak:()=>{
+      if(coinActive&&coinQuestion)sound.speak({text:coinQuestion.promptEn,lang:'en-US',rate:.88,pitch:1.08});
+    },
+    onCoinClose:()=>closeCoinMachine(),
     onCardSpeak:()=>{
       vad.prepare();
       if(!cardActive||!cardKind)return;
-      const meta=eduMeta(cardKind);
       vad.stop({silent:true});
       if(cardTimer)clearTimeout(cardTimer);
       ui.restartCardBar(4200);
       cardTimer=setTimeout(()=>closeCard({askNext:true}),4200);
       sound.speak({
-        text:`${meta.en}! ${meta.phrase}`,
+        text:cardSpokenText,
         lang:'en-US',
-        audioUrl:meta.audio,
+        audioUrl:cardAudioUrl,
         rate:.86,
         pitch:1.08,
         onEnd:()=>{if(cardActive&&!cardSpoken)startListeningForCard();},
@@ -251,7 +446,7 @@ export function createEduEngine({sound,renderPortrait}){
     onCardCheer:()=>celebrateVoice(),
     onCardClose:()=>closeCard({askNext:true}),
     onModeChange:nextMode=>{
-      draftMode=nextMode===EDU_MODES.EN_L1?EDU_MODES.EN_L1:EDU_MODES.OFF;
+      draftMode=VALID_MODES.has(nextMode)?nextMode:EDU_MODES.OFF;
       ui.renderParent({...profile.summary(),mode:draftMode,vad:draftVad});
     },
     onVadChange:checked=>{
@@ -285,7 +480,10 @@ export function createEduEngine({sound,renderPortrait}){
     profile.setConfig({mode:draftMode,vad:draftVad});
     if(!profile.isActive()){
       clearTimers();vad.stop({silent:true});halo.clear();sound.stopSpeech();
-      ui.hideCard();ui.hidePrompt();targetKind=null;missStreak=0;
+      superClaw=false;coinActive=false;superActive=false;cardActive=false;
+      ui.hideCard();ui.hideCoinMachine();ui.hideSuperQuiz();ui.hidePrompt();
+      syncSuperUI();targetKind=null;missStreak=0;
+      onVisualChange?.();
     }
   });
   window.addEventListener('storage',e=>{
@@ -298,19 +496,29 @@ export function createEduEngine({sound,renderPortrait}){
     targetKind:()=>profile.isActive()?targetKind:null,
     missStreak:()=>missStreak,
     hasHalo:()=>halo.isActive(),
-    isCardOpen:()=>cardActive||ui.isCardOpen(),
+    isSuperClaw:()=>profile.isActive()&&superClaw,
+    activateSuperClaw,
+    consumeSuperClaw,
+    openCoinMachine,
+    openSuperQuiz,
+    isCardOpen:()=>cardActive||coinActive||superActive||ui.isAnyModalOpen(),
     closeCard:()=>closeCard({askNext:true}),
     exportData:()=>profile.exportData(),
     importData:raw=>profile.importData(raw),
-    // Synchronous user-gesture hook to unlock & reuse VAD AudioContext on iOS Safari.
     onGrabStart(){
       if(profile.isActive()&&profile.vadEnabled())vad.prepare();
     },
+    onBusyChange(isBusy){
+      syncSuperUI(isBusy);
+    },
     onEnterStage(stage,toys){
       sound.stopSpeech();
-      clearTimers();vad.stop({silent:true});halo.clear();ui.hideCard();cardActive=false;
+      clearTimers();vad.stop({silent:true});halo.clear();
+      ui.hideCard();ui.hideCoinMachine();ui.hideSuperQuiz();
+      cardActive=false;coinActive=false;superActive=false;superClaw=false;
       currentStage=stage;currentToys=toys||[];missStreak=0;
       profile.sync();
+      syncSuperUI(false);
       if(!profile.isActive()){targetKind=null;ui.hidePrompt();return;}
       assignTarget(currentToys,{speak:true,delayMs:340,prefix:'Find the'});
     },
@@ -318,10 +526,11 @@ export function createEduEngine({sound,renderPortrait}){
       if(stage!==currentStage)return;
       currentToys=toys||[];
       halo.clear();
+      syncSuperUI(false);
       if(!profile.isActive()){targetKind=null;missStreak=0;ui.hidePrompt();return;}
       const available=liveKinds(currentToys);
       if(!available.length){targetKind=null;missStreak=0;ui.hidePrompt();return;}
-      if(!cardActive&&(!targetKind||!available.includes(targetKind))){
+      if(!cardActive&&!coinActive&&!superActive&&(!targetKind||!available.includes(targetKind))){
         assignTarget(currentToys,{speak:true,delayMs:260,prefix:'Find the'});
       }else{
         syncHalo();
@@ -331,10 +540,16 @@ export function createEduEngine({sound,renderPortrait}){
       if(!profile.isActive()||!toy?.kind)return;
       const meta=eduMeta(toy.kind);
       profile.recordExposure(toy.kind);
-      sound.speak({text:`${meta.en}!`,lang:'en-US',audioUrl:meta.audio,rate:.88,pitch:1.10});
+      if(profile.mode()===EDU_MODES.MIX_L2){
+        const l2=buildL2Instruction(meta);
+        sound.speak({text:`${l2.phrase}!`,lang:'en-US',rate:.88,pitch:1.10});
+      }else{
+        sound.speak({text:`${meta.en}!`,lang:'en-US',audioUrl:meta.audio,rate:.88,pitch:1.10});
+      }
     },
     catchChance(baseChance,toy){
       if(!profile.isActive()||!toy?.kind)return baseChance;
+      if(superClaw)return 100;
       if(toy.kind===targetKind){
         if(baseChance===0)return 0;
         if(missStreak>=2)return 100;
@@ -346,12 +561,15 @@ export function createEduEngine({sound,renderPortrait}){
       currentToys=toys||[];
       if(!profile.isActive()||!toy?.kind)return;
       const isTarget=toy.kind===targetKind;
+      const missionSnap=currentMath;
       halo.clear();
       if(isTarget){
         profile.recordCatch(toy.kind,true);
         targetKind=null;
         missStreak=0;
-        ui.setPromptMeta({missStreak:0,halo:false});
+        currentL2=null;
+        currentMath=null;
+        ui.setPromptMeta({missStreak:0,halo:false,mode:profile.mode()});
       }else{
         profile.recordCatch(toy.kind,false);
         if(targetKind){
@@ -359,7 +577,7 @@ export function createEduEngine({sound,renderPortrait}){
           profile.recordMiss(targetKind);
         }
       }
-      openCatchCard(toy.kind,isTarget);
+      openCatchCard(toy.kind,isTarget,isTarget?missionSnap:null);
     },
     onSlip(toy,toys){
       if(toys)currentToys=toys;
@@ -382,11 +600,15 @@ export function createEduEngine({sound,renderPortrait}){
       sound.speak({text:`Try again! Find the ${goal.en}!`,lang:'en-US',rate:.90,pitch:1.08});
     },
     tick(now){
-      return halo.tick(now);
+      return halo.tick(now)||superClaw;
     },
     onWin(){
       halo.clear();
       missStreak=0;
+      superClaw=false;
+      syncSuperUI(true);
+      closeCoinMachine();
+      closeSuperQuiz();
       closeCard({askNext:false});
       ui.hidePrompt();
     },
@@ -395,13 +617,18 @@ export function createEduEngine({sound,renderPortrait}){
       clearTimers();
       vad.stop({silent:true});
       halo.clear();
-      cardActive=false;
+      cardActive=false;coinActive=false;superActive=false;superClaw=false;
       currentStage=null;
       currentToys=[];
       targetKind=null;
+      currentL2=null;
+      currentMath=null;
       missStreak=0;
       ui.hideCard();
+      ui.hideCoinMachine();
+      ui.hideSuperQuiz();
       ui.hidePrompt();
+      syncSuperUI(true);
     },
   };
 }

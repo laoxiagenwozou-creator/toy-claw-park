@@ -1,6 +1,7 @@
 // Complete toddler-friendly English learning metadata for all 316 toys in PRIZES.
 // Structure: { en, zh, color, category, phrase, level, audio }
 // level: 1 = 4.5yo high-frequency core word, 2 = expanding vocab, 3 = rich theme vocab.
+import voiceManifest from './voice-manifest.json' with {type:'json'};
 
 const e=(en,zh,color,category,phrase,level=1)=>({en,zh,color,category,phrase,level,audio:null});
 
@@ -426,4 +427,31 @@ export const EDU_CATALOG={
   podiumCup:e('gold cup','冲刺金奖杯','gold','sport','Gold cup! Number one winner!',1),
 };
 
-export const eduMeta=id=>EDU_CATALOG[id]||{en:id,zh:id,color:'blue',category:'toy',phrase:id+'!',level:1,audio:null};
+export const EDU_VOICE_MANIFEST=voiceManifest;
+
+// Resolve an offline HD voice clip URL when running in a native shell or multi-file
+// build that bundles generated audio packs; returns null on standalone single-file HTML
+// so sound.speak() smoothly falls back to window.speechSynthesis without failed fetches.
+export function resolveEduAudioUrl(id,{
+  inlinePack=globalThis.__EDU_VOICES__||null,
+  voiceBase=globalThis.__EDU_VOICE_BASE__||null,
+  manifest=voiceManifest,
+  entry=EDU_CATALOG[id]||null,
+}={}){
+  if(!id)return null;
+  if(inlinePack&&typeof inlinePack[id]==='string'&&inlinePack[id])return inlinePack[id];
+  const clip=manifest?.clips?.[id];
+  if(voiceBase&&clip){
+    const preferM4a=/iPad|iPhone|Macintosh|Safari/i.test(globalThis.navigator?.userAgent||'');
+    const file=(preferM4a?(clip.m4a||clip.file||clip.ogg):(clip.ogg||clip.file||clip.m4a))||'';
+    if(file)return voiceBase.replace(/\/?$/,'/')+file.replace(/^\/+/,'');
+  }
+  if(entry?.audio)return entry.audio;
+  return null;
+}
+
+export const eduMeta=id=>{
+  const entry=EDU_CATALOG[id]||{en:id,zh:id,color:'blue',category:'toy',phrase:id+'!',level:1,audio:null};
+  const audio=resolveEduAudioUrl(id,{entry});
+  return audio===entry.audio?entry:{...entry,audio};
+};

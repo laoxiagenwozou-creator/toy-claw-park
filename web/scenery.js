@@ -17,6 +17,14 @@ const brightChrome = paint('#f3f7fb', 'chrome');
 const amberGlow = new THREE.MeshBasicMaterial({color:'#ffd369',toneMapped:false});
 const wallFrame = paint('#5d6c7e', 'satin');
 const ledStrip = new THREE.MeshBasicMaterial({color:'#fff5cf',toneMapped:false});
+const superGoldMat = new THREE.MeshStandardMaterial({
+  color:'#ffd454', roughness:0.18, metalness:0.62, emissive:'#e69b29', emissiveIntensity:0.38
+});
+const superRingMat = new THREE.MeshBasicMaterial({
+  color:'#ffe27a', transparent:true, opacity:0.78, side:THREE.DoubleSide, depthWrite:false, toneMapped:false
+});
+const superRingGeo = new THREE.RingGeometry(0.46, 0.57, 36);
+superRingGeo.rotateX(-Math.PI / 2);
 
 const domeColors = {
   snow:'#72a7e5', road:'#6ea9c4', paw:'#5e9bd4', sun:'#7ab88e', leaf:'#7cb89a',
@@ -243,6 +251,19 @@ export function makeCrane(scene,clawShadow,theme) {
     fingers.push(finger);
   }
 
+  // Optional golden Super Claw glow ring & cached mesh list (zero per-frame allocs).
+  const superRing = part(claw, superRingGeo, superRingMat, 0, 0.07, 0);
+  superRing.visible = false;
+  superRing.castShadow = false;
+  superRing.receiveShadow = false;
+  const clawMeshes = [];
+  for (const branch of [housing, ...fingers]) {
+    branch.traverse(node => {
+      if (node.isMesh) clawMeshes.push({ mesh: node, orig: node.material });
+    });
+  }
+  let superActive = false;
+
   return function update(arm) {
     bar.position.set(0, barY, arm.z);
     cart.position.set(arm.x, barY, arm.z);
@@ -251,6 +272,16 @@ export function makeCrane(scene,clawShadow,theme) {
     pendulum.position.set(arm.x, pivotY, arm.z);
     pendulum.rotation.set(-swayZ, 0, swayX);
     claw.position.set(0, -drop, 0);
+    const wantSuper = Boolean(arm.superClaw);
+    if (wantSuper !== superActive) {
+      superActive = wantSuper;
+      superRing.visible = superActive;
+      for (const item of clawMeshes) item.mesh.material = superActive ? superGoldMat : item.orig;
+    }
+    if (superActive) {
+      const s = 1 + 0.09 * Math.sin(performance.now() * 0.007);
+      superRing.scale.set(s, 1, s);
+    }
     const sleeveLen = Math.min(0.54, Math.max(0.18, drop - 0.62));
     sleeve.scale.y = sleeveLen / 0.54;
     sleeve.position.y = -sleeveLen / 2;

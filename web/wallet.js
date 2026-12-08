@@ -221,6 +221,18 @@ export function createWallet(onUpdate){
         if(!a.inserted||!a.coins)return false;
         a.coins--;a.inserted=false;return true;
       },false,coinTimeoutMs);
+    },
+    async earnCoins(amount=3){
+      const delta=Math.floor(Number(amount));
+      if(!Number.isInteger(delta)||delta<1||delta>10)return false;
+      return transaction(a=>{
+        if(!a.limited)return false;
+        const nextCoins=Math.min(MAX_COINS,a.coins+delta);
+        if(nextCoins===a.coins)return false;
+        if(slot)a.coinRevision=(a.coinRevision??0)+1;
+        a.coins=nextCoins;
+        return true;
+      },false,coinTimeoutMs);
     }
   };
 }
