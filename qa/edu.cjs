@@ -164,7 +164,7 @@ function runUnitChecks(){
   try{new Function('require','module','exports',out)(require,{exports:{}},{});}
   finally{console.log=origLog;}
   const r=JSON.parse(captured);
-  assert.equal(r.total,316);
+  assert.equal(r.total,436);
   assert.deepEqual(r.missing,[]);
   assert.deepEqual(r.invalid,[]);
   assert.equal(r.audioResolve.standalone,null);

@@ -13,7 +13,11 @@ const carpets={snow:'#31727d',road:'#638189',paw:'#5a8184',sun:'#809774',leaf:'#
   airport:'#608094',hospital:'#669696',firehouse:'#8c605c',harbor:'#587a92',school:'#8c825a',
   festival:'#965252',egypt:'#9e8254',sakura:'#a47a8e',desert:'#946e4e',aquarium:'#467e9c',
   artstudio:'#927a64',icecreamshop:'#a67c8e',petshop:'#967a62',greenhouse:'#608c68',library:'#7c6250',
-  cloudland:'#6c92b0',halloween:'#5e4e7c',christmas:'#587c94',gemmine:'#5c5482',superhero:'#5e6c82'};
+  cloudland:'#6c92b0',halloween:'#5e4e7c',christmas:'#587c94',gemmine:'#5c5482',superhero:'#5e6c82',
+  mickeyClub:'#8c4e56',frozenPalace:'#4c7ca4',zootopiaCity:'#4e7e78',poohForest:'#7c8850',stitchBeach:'#467e98',
+  lionPride:'#946e42',aladdinLamp:'#5c4c86',mermaidLagoon:'#3e7e86',bigheroLab:'#6c5468',tangledLantern:'#645084',
+  toyStoryRoom:'#567ea4',carsRadiator:'#945c4c',nemoReef:'#3c789c',monstersInc:'#487c7e',wallePlanet:'#7c6a52',
+  upBalloons:'#5882a6',insideOutHQ:'#645488',cocoFiesta:'#844e5c',ratatouilleCafe:'#845e4e',redPandaMei:'#925652'};
 
 let ceilingTex;
 function ceilingTexture(){

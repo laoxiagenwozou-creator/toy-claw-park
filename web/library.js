@@ -18,6 +18,10 @@ import {CITY_RESCUE} from './toys-city-rescue.js';
 import {WORLD_CULTURE} from './toys-world-culture.js';
 import {CRAFT_HOME} from './toys-craft-home.js';
 import {DREAM_ADVENTURE} from './toys-dream-adventure.js';
+import {DISNEY_A} from './toys-disney-a.js';
+import {DISNEY_B} from './toys-disney-b.js';
+import {PIXAR_A} from './toys-pixar-a.js';
+import {PIXAR_B} from './toys-pixar-b.js';
 import {externalModel,prepareModel} from './imported.js';
 const grips={fire:[.05,.99,0],racer:[-.07,.43,0],plane:[-.024,.47,0],scooter:[.06,.25,0],crane:[-.12,.63,0],
  bus:[0,.79,0],tipper:[-.08,.64,0],icecream:[-.04,.74,0],helicopter:[.12,.51,0],convertible:[-.045,.47,0]};
@@ -29,6 +33,7 @@ const vehicles=Object.fromEntries(Object.entries(CATALOG).map(([id,spec])=>[id,{
 const pups=Object.fromEntries(Object.entries(PUPS).map(([id,spec])=>[id,{...spec,make:()=>id==='skye'?externalModel(id):pupModel(id)}]));
 export const PRIZES={...vehicles,...PLANTS,...pups,...HEELERS,...REEF,...SPACE,...PLUSH,...PONIES,...PEPPA,...POLICE,...KATURI,...SPIDEY,
   ...ECO_DINO,...FOOD_NATURE,...WILD_FANTASY,...FUN_PLAY,...CITY_RESCUE,...WORLD_CULTURE,...CRAFT_HOME,...DREAM_ADVENTURE,
+  ...DISNEY_A,...DISNEY_B,...PIXAR_A,...PIXAR_B,
   bluey:{name:'布鲁伊',make:()=>externalModel('bluey')},bingo:{name:'宾果',make:()=>externalModel('bingo')}};
 export const POOLS={
   snow:Object.keys(PLUSH),
@@ -76,5 +81,25 @@ export const POOLS={
   christmas:['santaClaus','christmasTree','reindeer','giftBox','gingerbread','sleighCar'],
   gemmine:['mineCart','amethyst','rubyHeart','emeraldGem','goldPickaxe','minerMole'],
   superhero:['f1Racer','driftCar','monsterTruck','checkeredFlag','racingHelmet','podiumCup'],
+  mickeyClub:['mickeyToy','minnieToy','donaldDuck','goofyDog','plutoPup','clubhouseCar'],
+  frozenPalace:['olafSnowman','elsaCrown','annaCape','svenReindeer','iceCastle','snowFlurry'],
+  zootopiaCity:['judyBunny','nickFox','flashSloth','clawhauser','pawpsicle','zooCruiser'],
+  poohForest:['winnieBear','pigletPink','tiggerBounce','eeyoreDonkey','honeyPot','poohBalloon'],
+  stitchBeach:['stitchBlue','angelPink','scrumpDoll','ukuleleToy','surfBoard','coconutDrink'],
+  lionPride:['simbaCub','nalaCub','timonMeerkat','pumbaaBoar','rafikiStaff','prideRock'],
+  aladdinLamp:['magicLamp','genieBlue','magicCarpet','abuMonkey','jasmineTiara','rajahTiger'],
+  mermaidLagoon:['arielShell','flounderFish','sebastianCrab','tridentGold','pearlClam','seaHorseCar'],
+  bigheroLab:['baymaxWhite','baymaxArmor','microBot','mochiCat','healthChip','sanFranTram'],
+  tangledLantern:['floatingLantern','pascalChameleon','maximusHorse','goldenBrush','sunFlower','fryingPan'],
+  toyStoryRoom:['buzzLightyear','woodyHat','alienGreen','rexDino','hammPiggy','luxoBall'],
+  carsRadiator:['mcqueenCar','materTruck','sallyCar','luigiTire','pistonCup','routeSign'],
+  nemoReef:['nemoFish','doryFish','crushTurtle','hankOctopus','diverMask','anemoneHome'],
+  monstersInc:['sulleyBlue','mikeGreen','booDoor','laughCanister','monsterHat','littleMikey'],
+  wallePlanet:['walleBot','eveBot','bootPlant','rubikCube','moCleaner','axiomPod'],
+  upBalloons:['balloonHouse','dugDog','kevinBird','russellBadge','adventureBook','grapeSoda'],
+  insideOutHQ:['joyOrb','sadnessBlue','angerRed','bingBong','memoryShelf','controlDeck'],
+  cocoFiesta:['cocoGuitar','danteDog','pepitaCat','marigoldPetal','papelBanner','sombreroHat'],
+  ratatouilleCafe:['remyChef','chefToque','ratatouilleDish','cheeseWedge','baguetteBasket','copperPot'],
+  redPandaMei:['meiRedPanda','tamagotchiToy','pandaBeanie','bambooTemple','starBracelet','bobaCupMei'],
 };
 export const preparePrizes=ids=>Promise.all(ids.map(prepareModel));

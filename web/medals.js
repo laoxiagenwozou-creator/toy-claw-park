@@ -175,7 +175,7 @@ export function createMedalWall(boards,enter,camera={},onWallClose=()=>{},sound=
     if(!visibleIds.length){
       const empty=document.createElement('p');
       empty.className='wall-empty-filter';
-      empty.textContent=filter==='earned'?'还没有点亮纪念牌，快去机台抓满 6 件玩具吧！':'太厉害啦！所有 52 枚纪念牌都已全部点亮！';
+      empty.textContent=filter==='earned'?'还没有点亮纪念牌，快去机台抓满 6 件玩具吧！':'太厉害啦！所有 '+series.length+' 枚纪念牌都已全部点亮！';
       fragment.append(empty);
     }
     for(const id of visibleIds){

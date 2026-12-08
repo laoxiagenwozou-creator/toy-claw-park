@@ -1,4 +1,8 @@
 import {THREE} from './parts.js';
+import {
+  drawDisneyPixarScene,DP_TOY_PALETTE,DP_STAGE_MEDAL_KIND,
+  DP_TRUCK_KINDS,DP_ANIMAL_KINDS,DP_DINO_KINDS,DP_BOT_KINDS,DP_CAKE_KINDS,DP_FRUIT_KINDS,
+} from './scene-art-dp.js';
 
 const backdropCache=new Map(),cardCache=new Map(),dockCache=new Map(),medalCache=new Map(),portraitCache=new Map();
 
@@ -807,7 +811,8 @@ function drawScene(ctx,w,h,id){
       break;
     }
     default:{
-      ctx.fillStyle='#cde6f2';ctx.fillRect(0,0,w,h);
+      if(!drawDisneyPixarScene(ctx,w,h,id)){ctx.fillStyle='#cde6f2';ctx.fillRect(0,0,w,h);}
+      break;
     }
   }
   ctx.restore();
@@ -948,21 +953,21 @@ function drawEmblem(ctx,cx,cy,r,kind,bgColor,fgColor,accentColor='#ffe28a'){
   else if(kind==='binGreen')drawBin('#38a354');
   else if(kind==='binRed')drawBin('#d9423a');
   else if(kind==='binGray')drawBin('#6e7b88');
-  else if(['truckGreen','truckYellow','excavator','bulldozer','mixerTruck','roller','coneCart','steamEngine','coachCar','coalCar','bulletTrain','railCrane','farmTractor','pumpkinCoach','hoverCar','coasterCar','bumperCar','airliner','luggageCart','boardingStair','ambulance','ladderTruck','fireBoat','cargoShip','tugBoat','sailBoat','schoolBus','wagonCart','submarine','sleighCar','mineCart','f1Racer','driftCar','monsterTruck'].includes(kind)){
+  else if(DP_TRUCK_KINDS.has(kind)||['truckGreen','truckYellow','excavator','bulldozer','mixerTruck','roller','coneCart','steamEngine','coachCar','coalCar','bulletTrain','railCrane','farmTractor','pumpkinCoach','hoverCar','coasterCar','bumperCar','airliner','luggageCart','boardingStair','ambulance','ladderTruck','fireBoat','cargoShip','tugBoat','sailBoat','schoolBus','wagonCart','submarine','sleighCar','mineCart','f1Racer','driftCar','monsterTruck'].includes(kind)){
     drawTruck(fgColor,accentColor);
-  }else if(kind.startsWith('dino')||['dragonHead'].includes(kind)){
+  }else if(DP_DINO_KINDS.has(kind)||kind.startsWith('dino')||['dragonHead'].includes(kind)){
     drawDino(fgColor,accentColor);
-  }else if(['farmCow','farmSheep','farmPig','farmRooster','giantPanda','redPanda','giraffe','lionCub','babyElephant','zebra','hippo','croc','polarBear','orcaWhale','babySeal','blueWhale','snowFox','unicorn','babyDragon','parrot','octopusCap','circusBear','magicHatRabbit','carouselHorse','pilotBear','nurseRabbit','fireDog','owlTeacher','lionDance','fortuneCat','sphinxCat','camelToy','shibaInu','westernHorse','seahorse','hermitCrab','clownFish','corgiPup','calicoCat','hamsterWheel','lopBunny','parakeet','teddyReader','cuteGhost','blackCat','batBuddy','santaClaus','reindeer','gingerbread','minerMole'].includes(kind)){
+  }else if(DP_ANIMAL_KINDS.has(kind)||['farmCow','farmSheep','farmPig','farmRooster','giantPanda','redPanda','giraffe','lionCub','babyElephant','zebra','hippo','croc','polarBear','orcaWhale','babySeal','blueWhale','snowFox','unicorn','babyDragon','parrot','octopusCap','circusBear','magicHatRabbit','carouselHorse','pilotBear','nurseRabbit','fireDog','owlTeacher','lionDance','fortuneCat','sphinxCat','camelToy','shibaInu','westernHorse','seahorse','hermitCrab','clownFish','corgiPup','calicoCat','hamsterWheel','lopBunny','parakeet','teddyReader','cuteGhost','blackCat','batBuddy','santaClaus','reindeer','gingerbread','minerMole'].includes(kind)){
     drawAnimal(fgColor,accentColor,kind==='giantPanda'?'#232930':kind==='farmCow'||kind==='fireDog'?'#3b3530':null);
-  }else if(['shortcake','donutPink','croissant','macaronTower','bearCookie','matchaCupcake','cottonCandy','popcornTub','softServe','popsicle','sundaeCup','shavedIce','bobaTea','waffleCone','tanghulu','dangoStick','sakuraMochi','candyBucket','giftBox'].includes(kind)){
+  }else if(DP_CAKE_KINDS.has(kind)||['shortcake','donutPink','croissant','macaronTower','bearCookie','matchaCupcake','cottonCandy','popcornTub','softServe','popsicle','sundaeCup','shavedIce','bobaTea','waffleCone','tanghulu','dangoStick','sakuraMochi','candyBucket','giftBox'].includes(kind)){
     drawCake(fgColor,accentColor);
-  }else if(['strawberry','watermelon','pineapple','redApple','bananaBoat','grapeCluster','bambooShoot','oasisPalm','cactusPot','succulentRose','sunflowerPot','bonsaiTree','tulipPot','pumpkinLantern','christmasTree'].includes(kind)){
+  }else if(DP_FRUIT_KINDS.has(kind)||['strawberry','watermelon','pineapple','redApple','bananaBoat','grapeCluster','bambooShoot','oasisPalm','cactusPot','succulentRose','sunflowerPot','bonsaiTree','tulipPot','pumpkinLantern','christmasTree'].includes(kind)){
     drawFruit(fgColor,'#4ca84a');
-  }else if(['shrimpSushi','ramenBowl','burger','pizzaSlice','fryPanEgg','teaPot','porcelainCup','marshmallow','clayJar','wateringCan','cloudPillow','goldIngot'].includes(kind)){
+  }else if(['shrimpSushi','ramenBowl','burger','pizzaSlice','fryPanEgg','teaPot','porcelainCup','marshmallow','clayJar','wateringCan','cloudPillow','goldIngot','copperPot','pearlClam','arielShell'].includes(kind)){
     drawBowl(fgColor,accentColor);
   }else if(['ladybug','butterfly','honeyBee','beetle','mantis','snail','scarabGem','jellyfish','mantaRay','origamiCrane'].includes(kind)){
     drawBug(fgColor,accentColor);
-  }else if(['retroBot','sphereAI','mechWalker','quadDrone','powerCore','thermometer','capsuleToy','paintTube','crayonRocket','retroRadio','globeLamp'].includes(kind)){
+  }else if(DP_BOT_KINDS.has(kind)||['retroBot','sphereAI','mechWalker','quadDrone','powerCore','thermometer','capsuleToy','paintTube','crayonRocket','retroRadio','globeLamp'].includes(kind)){
     drawBot(fgColor,accentColor);
   }else if(['campTent','circusTent','igloo','farmBarn','fairyTower','signalTower','controlTower','lighthouse','pyramid','toriiGate','mushroomHouse','catHouse','easelBoard','storyClock','witchHat','amethyst','emeraldGem'].includes(kind)){
     drawTent(fgColor,accentColor);
@@ -1097,6 +1102,7 @@ const TOY_PALETTE={
   // superhero
   f1Racer:['#ffe0dc','#df413c','#fffaf2'],driftCar:['#dff0fc','#3684d6','#f4c63a'],monsterTruck:['#e0f5e2','#48b85a','#262a34'],
   checkeredFlag:['#eaedf0','#262d38','#fffaf2'],racingHelmet:['#ffe2dc','#e64545','#f4c63a'],podiumCup:['#fff2cc','#f4c63a','#df413c'],
+  ...DP_TOY_PALETTE,
 };
 
 const STAGE_MEDAL_KIND={
@@ -1108,6 +1114,7 @@ const STAGE_MEDAL_KIND={
   festival:'lionDance',egypt:'pyramid',sakura:'shibaInu',desert:'cowboyHat',aquarium:'submarine',
   artstudio:'easelBoard',icecreamshop:'softServe',petshop:'corgiPup',greenhouse:'mushroomHouse',library:'teddyReader',
   cloudland:'rainbowArch',halloween:'pumpkinLantern',christmas:'santaClaus',gemmine:'mineCart',superhero:'f1Racer',
+  ...DP_STAGE_MEDAL_KIND,
 };
 
 export function toyPortraitUrl(kind){

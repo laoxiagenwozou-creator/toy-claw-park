@@ -38,6 +38,10 @@ const domeColors = {
   festival:'#e04c46', egypt:'#dfb04e', sakura:'#eb8eb2', desert:'#d4844e', aquarium:'#4aa8d6',
   artstudio:'#d89460', icecreamshop:'#eb8cb0', petshop:'#d69a64', greenhouse:'#64b878', library:'#b8865c',
   cloudland:'#74b8eb', halloween:'#966ed8', christmas:'#64a8d6', gemmine:'#9a7ce0', superhero:'#df5a52',
+  mickeyClub:'#e0525c', frozenPalace:'#6cbef0', zootopiaCity:'#5cc08a', poohForest:'#e8b648', stitchBeach:'#4ea8e0',
+  lionPride:'#de9842', aladdinLamp:'#946ed8', mermaidLagoon:'#4cc4c4', bigheroLab:'#e05a58', tangledLantern:'#b87ce2',
+  toyStoryRoom:'#5ca8e6', carsRadiator:'#df5648', nemoReef:'#42a4de', monstersInc:'#52c4ae', wallePlanet:'#d8a048',
+  upBalloons:'#6ab4eb', insideOutHQ:'#a47ee0', cocoFiesta:'#e07244', ratatouilleCafe:'#ce845e', redPandaMei:'#e26452',
 };
 
 function metallicDome(color) {

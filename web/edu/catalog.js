@@ -425,6 +425,166 @@ export const EDU_CATALOG={
   checkeredFlag:e('race flag','格子赛车旗','black','toy','Race flag! Wave at the finish!',1),
   racingHelmet:e('helmet','闪电赛车盔','red','toy','Racing helmet! Ready, set, go!',1),
   podiumCup:e('gold cup','冲刺金奖杯','gold','sport','Gold cup! Number one winner!',1),
+
+  // 53 mickeyClub
+  mickeyToy:e('Mickey mouse','米奇公仔','black','character','Mickey! Oh boy, let us play!',1),
+  minnieToy:e('Minnie bow','米妮蝴蝶结','pink','character','Minnie! Pretty pink bow!',1),
+  donaldDuck:e('Donald duck','唐老鸭','blue','character','Donald duck! Quack, quack!',1),
+  goofyDog:e('Goofy dog','高飞狗狗','orange','character','Goofy dog! Silly and fun!',1),
+  plutoPup:e('yellow dog','布鲁托','yellow','animal','Happy pup! Wag your tail!',1),
+  clubhouseCar:e('clubhouse car','妙妙屋跑车','red','vehicle','Red car! Beep, beep, go!',1),
+
+  // 54 frozenPalace
+  olafSnowman:e('snowman','雪宝','white','character','Warm hugs from snowman!',1),
+  elsaCrown:e('ice crown','艾莎冰冠','blue','toy','Ice crown! Sparkle and shine!',1),
+  annaCape:e('purple cape','安娜斗篷','purple','toy','Warm cape! Ready for snow!',2),
+  svenReindeer:e('reindeer friend','斯特驯鹿','brown','animal','Reindeer! Run in the snow!',1),
+  iceCastle:e('ice castle','水晶冰堡','blue','toy','Ice castle! Shimmer bright!',1),
+  snowFlurry:e('snow buddy','小雪灵','white','character','Snow buddy! Little giggles!',2),
+
+  // 55 zootopiaCity
+  judyBunny:e('police bunny','朱迪警官','gray','character','Bunny cop! Try everything!',1),
+  nickFox:e('orange fox','尼克狐狸','orange','animal','Clever fox! Big bright smile!',1),
+  flashSloth:e('happy sloth','闪电树懒','brown','animal','Sloth! Take it nice and slow!',2),
+  clawhauser:e('donut cheetah','豹警官','yellow','character','Cheetah! Yummy sweet donut!',2),
+  pawpsicle:e('paw popsicle','爪爪冰棍','red','food','Red popsicle! Cool and sweet!',1),
+  zooCruiser:e('city police car','动物城警车','blue','vehicle','Police car! Zoom to help!',1),
+
+  // 56 poohForest
+  winnieBear:e('honey bear','维尼小熊','yellow','character','Honey bear! Sweet and kind!',1),
+  pigletPink:e('little piglet','小猪皮杰','pink','animal','Little piglet! Brave small friend!',1),
+  tiggerBounce:e('bouncy tiger','跳跳虎','orange','animal','Bounce, bounce, bounce up high!',1),
+  eeyoreDonkey:e('blue donkey','屹耳小驴','blue','animal','Sweet donkey! Give a big hug!',1),
+  honeyPot:e('honey pot','蜂蜜大罐','gold','food','Honey pot! Yummy golden sweet!',1),
+  poohBalloon:e('red balloon','红气球','red','toy','Red balloon! Float up high!',1),
+
+  // 57 stitchBeach
+  stitchBlue:e('blue alien','史迪奇','blue','character','Blue alien! Aloha, friend!',1),
+  angelPink:e('pink alien','安琪宝贝','pink','character','Pink alien! Sing a sweet song!',1),
+  scrumpDoll:e('green doll','丑丫头布偶','green','toy','Cute doll! Button eyes smile!',2),
+  ukuleleToy:e('ukulele','夏威夷小琴','brown','music','Ukulele! Strum a beach tune!',2),
+  surfBoard:e('surfboard','冲浪板','blue','sport','Surfboard! Ride the ocean wave!',1),
+  coconutDrink:e('coconut drink','椰子果汁','brown','food','Coconut! Cool beach treat!',1),
+
+  // 58 lionPride
+  simbaCub:e('lion prince','小辛巴','gold','animal','Little lion! Hear me roar!',1),
+  nalaCub:e('lion friend','小娜娜','yellow','animal','Lion friend! Play on the grass!',1),
+  timonMeerkat:e('meerkat','丁满猫鼬','brown','animal','Meerkat! No worries today!',2),
+  pumbaaBoar:e('friendly boar','彭彭疣猪','brown','animal','Happy boar! Sing and dance!',2),
+  rafikiStaff:e('wise staff','拉飞奇木杖','brown','toy','Magic staff! Shake, shake!',2),
+  prideRock:e('sunny rock','荣耀石摆件','brown','nature','Sunny rock! Look out far!',2),
+
+  // 59 aladdinLamp
+  magicLamp:e('magic lamp','黄金神灯','gold','toy','Magic lamp! Make a wish!',1),
+  genieBlue:e('blue genie','蓝色灯神','blue','character','Blue genie! Poof, magic fun!',1),
+  magicCarpet:e('magic carpet','飞天魔毯','purple','toy','Magic carpet! Fly in the sky!',1),
+  abuMonkey:e('little monkey','阿布小猴','brown','animal','Little monkey! Jump and climb!',1),
+  jasmineTiara:e('jewel crown','茉莉宝石冠','blue','toy','Jewel crown! Shiny blue gem!',2),
+  rajahTiger:e('palace tiger','乐雅小虎','orange','animal','Big tiger! Soft purring friend!',1),
+
+  // 60 mermaidLagoon
+  arielShell:e('mermaid shell','人鱼贝壳','purple','nature','Purple shell! Song of the sea!',1),
+  flounderFish:e('yellow fish','小比目鱼','yellow','animal','Yellow fish! Swim with me!',1),
+  sebastianCrab:e('music crab','塞巴斯蒂安','red','animal','Red crab! Under the sea!',1),
+  tridentGold:e('gold trident','海王三叉戟','gold','toy','Gold trident! King of the sea!',2),
+  pearlClam:e('pearl clam','珍珠大贝','pink','nature','Pink clam! Shiny white pearl!',2),
+  seaHorseCar:e('sea carriage','海马马车','blue','vehicle','Sea carriage! Glide through waves!',2),
+
+  // 61 bigheroLab
+  baymaxWhite:e('white robot','大白机器人','white','character','Hello! Big warm robot hug!',1),
+  baymaxArmor:e('red armor bot','红色装甲大白','red','character','Armor bot! Fly up and save!',1),
+  microBot:e('microbot','微型磁力机','black','toy','Microbot! Snap together fast!',2),
+  mochiCat:e('chubby cat','麻糬三花猫','white','animal','Chubby cat! Soft and fluffy!',1),
+  healthChip:e('green chip','健康绿芯片','green','toy','Green chip! Care and help!',2),
+  sanFranTram:e('red tram','旧京山电车','red','vehicle','Red tram! Ding, ding, go!',1),
+
+  // 62 tangledLantern
+  floatingLantern:e('sky lantern','金色天灯','gold','toy','Sky lantern! Glow in the night!',1),
+  pascalChameleon:e('green lizard','帕斯卡变色龙','green','animal','Green lizard! Tiny best friend!',1),
+  maximusHorse:e('white horse','马克西姆斯','white','animal','White horse! Gallop so fast!',1),
+  goldenBrush:e('gold brush','魔法长发梳','gold','toy','Gold brush! Shiny long hair!',2),
+  sunFlower:e('magic flower','魔法金花','yellow','nature','Magic flower! Gleam and glow!',1),
+  fryingPan:e('frying pan','勇敢平底锅','gray','toy','Frying pan! Clang and bonk!',2),
+
+  // 63 toyStoryRoom
+  buzzLightyear:e('space ranger','巴斯光年','white','character','To infinity and beyond!',1),
+  woodyHat:e('sheriff hat','胡迪警长帽','brown','toy','Sheriff hat! Howdy, partner!',1),
+  alienGreen:e('green alien','三眼仔','green','character','The claw! Ooooh, so cool!',1),
+  rexDino:e('green dino','抱抱龙','green','dino','Friendly dino! Roar softly!',1),
+  hammPiggy:e('piggy bank','火腿猪存钱罐','pink','toy','Piggy bank! Clink go the coins!',1),
+  luxoBall:e('star ball','皮克斯星星球','yellow','sport','Star ball! Bounce, bounce, roll!',1),
+
+  // 64 carsRadiator
+  mcqueenCar:e('red racer','闪电麦昆','red','vehicle','Ka-chow! Fast red racer!',1),
+  materTruck:e('tow truck','板牙拖车','brown','vehicle','Tow truck! Best friend Mater!',1),
+  sallyCar:e('blue coupe','莎莉跑车','blue','vehicle','Blue coupe! Cruise the highway!',1),
+  luigiTire:e('yellow car','路易吉小车','yellow','vehicle','Yellow car! Fresh new tires!',1),
+  pistonCup:e('piston cup','活塞金杯','gold','sport','Piston cup! Champion winner!',1),
+  routeSign:e('road sign','66号公路牌','white','toy','Road sign! Adventure ahead!',2),
+
+  // 65 nemoReef
+  nemoFish:e('clownfish','尼莫小鱼','orange','animal','Little fish! Just keep swimming!',1),
+  doryFish:e('blue tang','多莉蓝鱼','blue','animal','Blue fish! Swim, swim, swim!',1),
+  crushTurtle:e('reef turtle','龟龟克鲁什','green','animal','Sea turtle! Ride the current!',1),
+  hankOctopus:e('red octopus','七条郎章鱼','red','animal','Red octopus! Hide and seek!',1),
+  diverMask:e('diver mask','潜水护目镜','blue','sport','Diver mask! Peek underwater!',2),
+  anemoneHome:e('pink coral','海葵小窝','pink','nature','Soft coral! Cozy ocean home!',2),
+
+  // 66 monstersInc
+  sulleyBlue:e('blue monster','毛怪苏利文','blue','character','Fluffy blue monster! Big hug!',1),
+  mikeGreen:e('green monster','大眼仔麦克','green','character','One big eye! Funny friend!',1),
+  booDoor:e('flower door','阿布小花门','pink','toy','Pink door! Knock, knock, peek!',1),
+  laughCanister:e('laugh tank','笑声能量罐','yellow','toy','Laugh tank! Ha, ha, full power!',2),
+  monsterHat:e('blue helmet','电力安全帽','blue','toy','Blue helmet! Safe at work!',1),
+  littleMikey:e('teddy bear','独眼小熊','brown','toy','Teddy bear! Soft bedtime friend!',1),
+
+  // 67 wallePlanet
+  walleBot:e('yellow robot','瓦力机器人','yellow','character','Wall-E! Tidy up the planet!',1),
+  eveBot:e('flying robot','伊娃飞行器','white','character','White robot! Zoom through stars!',1),
+  bootPlant:e('boot plant','靴子小嫩芽','green','nature','Little plant! Green new life!',1),
+  rubikCube:e('color cube','彩色小魔方','red','toy','Color cube! Twist and match!',1),
+  moCleaner:e('clean bot','清洁小萌宝','white','toy','Clean bot! Scrub, scrub, shine!',2),
+  axiomPod:e('space pod','方舟飞艇','white','space','Space pod! Glide through space!',2),
+
+  // 68 upBalloons
+  balloonHouse:e('balloon house','气球飞屋','yellow','toy','Balloon house! Up, up, away!',1),
+  dugDog:e('golden dog','逗逗金毛犬','gold','animal','Good dog! Squirrel! Woof!',1),
+  kevinBird:e('rainbow bird','凯文彩色鸟','blue','animal','Tall bird! Bright pretty feathers!',1),
+  russellBadge:e('scout badge','探险家徽章','gold','toy','Scout badge! Great explorer!',2),
+  adventureBook:e('adventure book','探险日记本','brown','toy','Adventure book! New stories!',2),
+  grapeSoda:e('grape pin','葡萄汽水章','purple','toy','Grape pin! Best friend badge!',2),
+
+  // 69 insideOutHQ
+  joyOrb:e('happy orb','乐乐金球','yellow','toy','Happy orb! Bright golden joy!',1),
+  sadnessBlue:e('blue orb','忧忧蓝球','blue','toy','Blue orb! Gentle kind heart!',1),
+  angerRed:e('fire buddy','怒怒小火人','red','character','Little red buddy! Take a breath!',2),
+  bingBong:e('pink elephant','冰棒粉象','pink','character','Pink elephant! Play together!',1),
+  memoryShelf:e('memory rack','记忆光球架','purple','toy','Memory rack! Colorful balls!',2),
+  controlDeck:e('mood console','情绪控制台','gray','toy','Buttons and lights! Press it!',2),
+
+  // 70 cocoFiesta
+  cocoGuitar:e('white guitar','白色吉他','white','music','White guitar! Strum a happy song!',1),
+  danteDog:e('funny puppy','丹丹小黑狗','black','animal','Funny puppy! Silly pink tongue!',1),
+  pepitaCat:e('winged tiger','彩虹翼猫','green','animal','Winged cat! Fly over the bridge!',2),
+  marigoldPetal:e('orange flower','万寿菊花环','orange','nature','Orange flower! Bright warm glow!',1),
+  papelBanner:e('party flags','剪纸彩旗','pink','toy','Party flags! Music and dance!',2),
+  sombreroHat:e('fiesta hat','彩绘宽檐帽','orange','toy','Big hat! Time to celebrate!',1),
+
+  // 71 ratatouilleCafe
+  remyChef:e('chef mouse','小米小厨鼠','gray','character','Chef mouse! Anyone can cook!',1),
+  chefToque:e('chef hat','雪白厨师帽','white','toy','Tall white hat! Little chef!',1),
+  ratatouilleDish:e('veggie dish','普罗旺斯杂烩','red','food','Yummy veggies! Taste so good!',2),
+  cheeseWedge:e('yellow cheese','大孔奶酪块','yellow','food','Yellow cheese! Nibble, nibble!',1),
+  baguetteBasket:e('bread basket','法棍面包篮','brown','food','Fresh bread! Warm and crunchy!',1),
+  copperPot:e('soup pot','闪亮铜汤锅','orange','toy','Soup pot! Stir, stir, yummy!',1),
+
+  // 72 redPandaMei
+  meiRedPanda:e('big red panda','美美大红熊猫','red','animal','Big red panda! Super fluffy!',1),
+  tamagotchiToy:e('pocket pet','电子宠物机','pink','toy','Pocket pet! Beep, beep, play!',2),
+  pandaBeanie:e('panda hat','熊猫毛线帽','red','toy','Cozy hat! Cute fuzzy ears!',1),
+  bambooTemple:e('red gate','红柱小门楼','red','toy','Red gate! Welcome to the yard!',2),
+  starBracelet:e('star bracelet','星月手链盒','purple','toy','Star bracelet! Sparkly charm!',2),
+  bobaCupMei:e('milk tea cup','珍珠奶茶杯','brown','food','Milk tea! Sweet chewy pearls!',1),
 };
 
 export const EDU_VOICE_MANIFEST=voiceManifest;
