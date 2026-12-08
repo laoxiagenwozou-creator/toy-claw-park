@@ -14,6 +14,7 @@
 <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
 <key>LSMinimumSystemVersion</key><string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 <key>NSCameraUsageDescription</key><string>使用前置摄像头在本机感应头部位置，实现裸眼 3D 立体视角。画面不会保存或上传。</string>
+<key>NSMicrophoneUsageDescription</key><string>开启英语跟读声控鼓励时，仅在本地检测声音音量以触发星星奖励，不会录音、保存或上传。</string>
 <key>GCSupportedGameControllers</key><array>
   <dict><key>ProfileName</key><string>ExtendedGamepad</string></dict>
 </array>

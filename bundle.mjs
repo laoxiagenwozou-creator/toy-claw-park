@@ -25,7 +25,7 @@ const audioPlugins = ipadAudio ? [{
 }] : [];
 const [template, css, ipadTouchCSS, threeLicense, modelLicense, logo, icon, standalone, native] = await Promise.all([
   readFile(join(project,'web/index.html'),'utf8'),
-  Promise.all(['style.css', 'playroom.css', 'medals.css'].map(name=>readFile(join(project,'web',name),'utf8'))).then(x=>x.join('\n')),
+  Promise.all(['style.css', 'playroom.css', 'medals.css', 'edu/edu.css'].map(name=>readFile(join(project,'web',name),'utf8'))).then(x=>x.join('\n')),
   ipadAudio ? readFile(join(project,'iPad/App/Touch.css'),'utf8') : '',
   readFile(join(modules,'three/LICENSE'),'utf8'), readFile(join(project,'art/bluey-source-LICENSE'),'utf8'),
   readFile(join(project,'web/assets/park-logo.webp')), readFile(join(project,'web/assets/park-favicon.png')),

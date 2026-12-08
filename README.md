@@ -17,8 +17,9 @@
 - **收藏、任务图卡与通关纪念牌**
   - 抓中玩具后自动送往左前方落奖口，可打开「取物口」3D 旋转试玩并拖入 52 层木质展示书架。
   - 每关内置任务图卡与语音朗读；每抓满 6 件通关即可获得一枚带编号（`No. 001` – `No. 052`）的 3D 镭射纪念牌（支持裸眼 3D 光影倾斜与翻面查看）。
-- **家长设置**
+- **家长设置与英语启蒙学习模式（M1）**
   - 首页底部「家长设置」支持 4 位 PIN 码保护（含恢复码与本机 Touch ID / Face ID 锁屏验证），可独立调节投币限次额度与抓中概率（0%–100%，步进 5%）。
+  - 内置可插拔学习引擎（`web/edu/`）：默认「关闭（纯玩）」与原版 100% 一致；开启「**英语启蒙 L1（4.5岁）**」后，机台顶部弹出英语定向寻宝目标（含 316 款玩具地道英文词、童趣短句与图片小提示），抓中弹出 3 秒磨耳朵图卡并支持本地麦克风 VAD 跟读声控鼓励，学习记录独立存放在 `toy-park-edu-v1` 中。
 
 ---
 
@@ -84,7 +85,7 @@ npm ci
 
 ```bash
 npm run build:mac
-# 产物输出到 dist/PocketClaw-macOS-v3.1.1.dmg 与 dist/PocketClaw-macOS-v3.1.1.zip
+# 产物输出到 dist/PocketClaw-macOS-v3.2.0.dmg 与 dist/PocketClaw-macOS-v3.2.0.zip
 ```
 
 或直接用 Xcode 打开 `macOS/PocketClawMac.xcodeproj`，选择 `PocketClawMac` Scheme 点击 Run。

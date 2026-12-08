@@ -27,45 +27,92 @@ export function createSound(){
   let options=preferences(),ctx,effectsBus,master,noiseBuffer,theme,decoding=false,music,motor;
   let offset=0,game=false,foreground=true,interacted=false,opener;
   let speech=null,speechTicket=0,activeUtterance=null,speechTimer=0;
-  const voices=new Map();
+  const voices=new Map(),audioClips=new Map();
+  function pickVoice(lang){
+    try{
+      const list=window.speechSynthesis?.getVoices?.()||[];
+      if(!list.length)return null;
+      const prefix=String(lang||'en-US').toLowerCase();
+      const short=prefix.split('-')[0];
+      const exact=list.filter(v=>(v.lang||'').toLowerCase().replace('_','-').startsWith(prefix));
+      const family=exact.length?exact:list.filter(v=>(v.lang||'').toLowerCase().startsWith(short));
+      if(!family.length)return null;
+      const preferred=/samantha|ava|allison|karen|siri|natural|enhanced|google us english|ting-ting|tingting/i;
+      return family.find(v=>preferred.test(v.name)&&v.localService)||family.find(v=>preferred.test(v.name))||family.find(v=>v.localService)||family[0];
+    }catch{return null;}
+  }
+  function restoreMusic(ticket){
+    if(ticket===speechTicket&&music&&ctx)music.gain.gain.setTargetAtTime(.31,ctx.currentTime,.09);
+  }
   function stopSpeech(){
     ++speechTicket;
     if(speechTimer){clearTimeout(speechTimer);speechTimer=0;}
-    if(speech){speech.onended=null;speech.stop();speech.disconnect();speech=null;}
+    if(speech){speech.onended=null;try{speech.stop();}catch{}speech.disconnect();speech=null;}
     if(activeUtterance){activeUtterance.onend=activeUtterance.onerror=null;activeUtterance=null;}
     try{window.speechSynthesis?.cancel?.();}catch{}
     if(music&&ctx)music.gain.gain.setTargetAtTime(.31,ctx.currentTime,.09);
   }
-  async function readRequest(stage){
+  async function speak({text='',lang='en-US',audioUrl=null,rate=.88,pitch=1.08,onEnd=null}={}){
     const hadUtterance=Boolean(activeUtterance);
     stopSpeech();if(!options.music&&!options.effects)return false;
     unlock();if(!ctx||!visible())return false;
     const ticket=speechTicket;
+    try{if(ctx.state!=='running')await ctx.resume();}catch{}
+    if(ticket!==speechTicket||!visible())return false;
+    if(audioUrl){
+      try{
+        if(!audioClips.has(audioUrl)){
+          audioClips.set(audioUrl,assetBuffer(audioUrl).then(bytes=>ctx.decodeAudioData(bytes)));
+        }
+        const buffer=await audioClips.get(audioUrl);
+        if(ticket!==speechTicket||!visible())return false;
+        const line=ctx.createBufferSource();line.buffer=buffer;line.connect(master);speech=line;
+        if(music)music.gain.gain.setTargetAtTime(.09,ctx.currentTime,.045);
+        line.onended=()=>{
+          if(speech===line){speech=null;restoreMusic(ticket);}
+          line.disconnect();
+          if(ticket===speechTicket)onEnd?.();
+        };
+        line.start();
+        return true;
+      }catch{audioClips.delete(audioUrl);}
+    }
+    if(!text)return false;
+    try{
+      if(window.speechSynthesis&&typeof SpeechSynthesisUtterance!=='undefined'){
+        const utter=new SpeechSynthesisUtterance(text);
+        utter.lang=lang;utter.rate=rate;utter.pitch=pitch;
+        const chosen=pickVoice(lang);
+        if(chosen)utter.voice=chosen;
+        activeUtterance=utter;
+        if(music)music.gain.gain.setTargetAtTime(.09,ctx.currentTime,.045);
+        let settled=false;
+        const finish=()=>{
+          if(settled)return;settled=true;
+          if(speechTimer){clearTimeout(speechTimer);speechTimer=0;}
+          if(activeUtterance===utter)activeUtterance=null;
+          restoreMusic(ticket);
+          if(ticket===speechTicket)onEnd?.();
+        };
+        utter.onend=utter.onerror=finish;
+        speechTimer=setTimeout(finish,Math.max(4200,Math.min(11000,text.length*190+2200)));
+        const speakNow=()=>{if(ticket===speechTicket&&activeUtterance===utter)window.speechSynthesis.speak(utter);};
+        if(hadUtterance)setTimeout(speakNow,40);else speakNow();
+        return true;
+      }
+    }catch{}
+    effect('dock');
+    setTimeout(()=>{if(ticket===speechTicket)onEnd?.();},260);
+    return true;
+  }
+  async function readRequest(stage){
     if(!voiceFiles[stage]){
       const line=REQUESTS[stage]?.line;
-      if(!line)return false;
-      try{
-        if(ctx.state!=='running')await ctx.resume();
-        if(window.speechSynthesis&&typeof SpeechSynthesisUtterance!=='undefined'){
-          const utter=new SpeechSynthesisUtterance(line);
-          utter.lang='zh-CN';utter.rate=.96;utter.pitch=1.08;
-          activeUtterance=utter;
-          if(music)music.gain.gain.setTargetAtTime(.09,ctx.currentTime,.045);
-          const finish=()=>{
-            if(speechTimer){clearTimeout(speechTimer);speechTimer=0;}
-            if(activeUtterance===utter)activeUtterance=null;
-            if(ticket===speechTicket&&music&&ctx)music.gain.gain.setTargetAtTime(.31,ctx.currentTime,.09);
-          };
-          utter.onend=utter.onerror=finish;
-          speechTimer=setTimeout(finish,9500);
-          const speakNow=()=>{if(ticket===speechTicket&&activeUtterance===utter)window.speechSynthesis.speak(utter);};
-          if(hadUtterance)setTimeout(speakNow,40);else speakNow();
-          return true;
-        }
-      }catch{}
-      effect('dock');
-      return true;
+      return line?speak({text:line,lang:'zh-CN',rate:.96,pitch:1.08}):false;
     }
+    stopSpeech();if(!options.music&&!options.effects)return false;
+    unlock();if(!ctx||!visible())return false;
+    const ticket=speechTicket;
     try{
       if(ctx.state!=='running')await ctx.resume();
       if(!voices.has(stage))voices.set(stage,assetBuffer(voiceFiles[stage]).then(bytes=>ctx.decodeAudioData(bytes)));
@@ -73,7 +120,7 @@ export function createSound(){
       if(ticket!==speechTicket||!visible())return false;
       const line=ctx.createBufferSource();line.buffer=buffer;line.connect(master);speech=line;
       if(music)music.gain.gain.setTargetAtTime(.09,ctx.currentTime,.045);
-      line.onended=()=>{if(speech===line){speech=null;if(music)music.gain.gain.setTargetAtTime(.31,ctx.currentTime,.09);}line.disconnect();};
+      line.onended=()=>{if(speech===line){speech=null;restoreMusic(ticket);}line.disconnect();};
       line.start();return true;
     }catch{voices.delete(stage);return false;}
   }
@@ -219,5 +266,5 @@ export function createSound(){
   $('effects-on').addEventListener('change',async()=>{await change();if(options.effects)effect('coin');});
   $('sound-close').addEventListener('click',()=>dialog.close());
   dialog.addEventListener('close',()=>opener?.focus({preventScroll:true}));display();
-  return {unlock,setGame,effect,drive,readRequest,stopSpeech};
+  return {unlock,setGame,effect,drive,readRequest,speak,stopSpeech};
 }

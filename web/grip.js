@@ -13,6 +13,9 @@ export function contactAt(arm,toys,percent=DEFAULT_CATCH_PERCENT,random=Math.ran
     const d=Math.hypot(localX/(g.rx+fingerReach),localZ/(g.rz+fingerReach));
     if(d<=1&&(!best||d<best.distance))best={id,distance:d,height:p.y+g.y};
   });
-  if(best)best.hold=random()*100<percent;
+  if(best){
+    const chance=typeof percent==='function'?percent(toys[best.id]):percent;
+    best.hold=random()*100<chance;
+  }
   return best;
 }

@@ -10,8 +10,9 @@ import {bindCatchSettings} from './catch-settings.js';
 import {createWallet} from './wallet.js';
 import {interpolatePose,planSlip} from './landing.js';
 import {awardToy} from './keepsakes.js';
-import {createPlayroom} from './playroom.js';
+import {createPlayroom,paintPortrait} from './playroom.js';
 import {createMedalWall} from './medals.js';
+import {createEduEngine} from './edu/engine.js';
 import {hangingAngle,motionType,squash,surfaceSound} from './toy-motion.js';
 const $=(id)=>document.getElementById(id);
 const clamp=(x,min=0,max=1)=>Math.max(min,Math.min(max,x));
@@ -75,6 +76,7 @@ function run(){
   let garage,stage=null,board=null,mode='menu',busy=false,tween=null,spin=null,mustDraw=true,announced=false;
   let coinPending=false,grabPhase='';
   const wallet=createWallet(refresh);
+  const edu=createEduEngine({sound,renderPortrait:paintPortrait});
   bindCatchSettings(wallet,()=>mode==='menu'&&!busy);
   function navigateUI(dx,dy){
     if(mode==='menu'){
@@ -105,6 +107,7 @@ function run(){
     }
   }
   function gamepadBack(){
+    if(edu.isCardOpen()){edu.closeCard();return;}
     if(!$('view-options').hidden){$('view-tools-toggle').click();return;}
     const openDialog=document.querySelector('dialog[open]');
     if(openDialog){
@@ -119,7 +122,7 @@ function run(){
   }
   const controls=bindControls({
     aim,grab,insertCoin,restock,
-    playing:()=>mode==='play'&&!busy&&!$('sound-settings').open&&!room?.isOpen(),
+    playing:()=>mode==='play'&&!busy&&!$('sound-settings').open&&!room?.isOpen()&&!edu.isCardOpen(),
     prevBay:()=>{if(mode==='play'&&!busy)enter(adjacent(-1));},
     nextBay:()=>{if(mode==='play'&&!busy)enter(adjacent(1));},
     toggleGuide:()=>{if(mode==='play'&&!busy)$('guide').click();},
@@ -209,6 +212,7 @@ function run(){
   }
   function menu(){
     if(busy||mode==='loading')return;
+    edu.onLeaveStage();
     window.BudNative?.setGameActive?.(false);sound.setGame(false);
     stopCarriage();mode='menu';if(spin)spin.toy.model.rotation.y=spin.from;spin=null;controls.pauseForMenu();
     $('win').hidden=true;medals.clearWin();$('machine').hidden=true;$('stages').hidden=false;
@@ -276,6 +280,7 @@ function run(){
         family.limited&&!family.inserted?coinHint(family):stageHint()+'，再按「抓！」');
       refresh();($('grab').disabled&&!$('coin-insert').disabled?$('coin-insert'):$('grab')).focus({preventScroll:true});
       if(board.round===6)showWin();
+      else edu.onEnterStage(id,garage.toys);
     }catch(err){
       window.BudNative?.setGameActive?.(false);sound.setGame(false);
       console.error('Could not load the toy stage',id,err);mode='menu';busy=false;machine.hidden=true;$('stages').hidden=false;
@@ -290,7 +295,7 @@ function run(){
     if(!toy)return;
     if(spin)spin.toy.model.rotation.y=spin.from;
     spin={toy,from:toy.model.rotation.y,elapsed:0};sound.effect('tap');
-    say(PRIZES[toy.kind].name,stageHint());mustDraw=true;
+    say(PRIZES[toy.kind].name,stageHint());edu.onTapToy(toy);mustDraw=true;
   }
   function animate(seconds,update,easing=ease) {
     return new Promise((resolve,reject)=>{
@@ -409,6 +414,7 @@ function run(){
       if(soft)squash(toy,.18*Math.sin(Math.PI*Math.min(t*3,1))*(1-t));
     },t=>t);
     toy.stall=board.poses[index];toy.baseAngle=toy.stall.angle;poseToy(toy,toy.stall,0);
+    edu.onSlip(toy);
     say(lift?'玩具滑下来了':'玩具滚开了',retryHint('看看它停在哪里，再瞄一次'));
   }
   async function insertCoin(){
@@ -468,7 +474,7 @@ function run(){
   }
   async function completeDrop(){
     let earnedMedal=false;
-    const hit=contactAt(arm,garage.toys,wallet.info().chance),toy=hit&&garage.toys[hit.id];
+    const hit=contactAt(arm,garage.toys,toy=>edu.catchChance(wallet.info().chance,toy)),toy=hit&&garage.toys[hit.id];
     const rest=toy&&{x:toy.model.position.x,z:toy.model.position.z,yaw:toy.model.rotation.y};
     const tilt=toy&&!reduceMotion.matches?hangingAngle(toy,arm):0,soft=toy&&motionType(toy.kind)==='soft';
     const generation=hit?board.generations[hit.id]:0;
@@ -525,6 +531,7 @@ function run(){
             earnedMedal=board.round===6;
             garage.remove(hit.id);refresh();room.rattle();celebrate(garage.prizeOutlet());sound.effect('prize');controls.rumble(180,.55,.70);
             say('抓到'+PRIZES[toy.kind].name+'啦！','点开取物口，把玩具带回家');
+            if(!earnedMedal)edu.onCatch(toy,stage,garage.toys);
           }else{
             garage.remove(hit.id);
             if(board.slots[hit.id])garage.put(hit.id,board.slots[hit.id],board.poses[hit.id]||poseFor(stage,hit.id,board.generations[hit.id]));
@@ -628,9 +635,10 @@ function run(){
     },(t)=>t);
     await animate(0.24,(t)=>garage.setGate(1-t));
 
-    busy=false;announced=false;say('玩具到齐啦！',stageHint());refresh();
+    busy=false;announced=false;say('玩具到齐啦！',stageHint());edu.onBoardChanged(stage,garage.toys);refresh();
   }
   function showWin(fresh=false){
+    edu.onWin();
     mode='won';if(fresh)sound.effect('win');$('win-title').textContent=THEMES[stage].name+'通关！';$('win').hidden=false;
     medals.celebrate(stage,fresh);refresh();$('next-stage').focus({preventScroll:true});
   }
@@ -647,7 +655,7 @@ function run(){
   $('next-stage').addEventListener('click',()=>{const ids=Object.keys(THEMES);enter(ids[(ids.indexOf(stage)+1)%ids.length]);});
   $('credits-button').addEventListener('click',()=>{$('credits').hidden=false;$('credits-close').focus();});
   $('credits-close').addEventListener('click',()=>{$('credits').hidden=true;$('credits-button').focus();});
-  window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!document.querySelector('dialog[open]')){if(!$('credits').hidden)$('credits-close').click();else if(mode==='play'||mode==='won')menu();}});
+  window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!document.querySelector('dialog[open]')){if(edu.isCardOpen())edu.closeCard();else if(!$('credits').hidden)$('credits-close').click();else if(mode==='play'||mode==='won')menu();}});
   let last=performance.now(),frameId=0,wakeTimer=0;
   // Some WebViews stop delivering vsync while a stationary cabinet is on
   // screen. Only an active, visible animation needs this secondary wake-up.

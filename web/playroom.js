@@ -11,7 +11,7 @@ import {dockSpriteUrl,toyPortraitUrl} from './scene-art.js';
 const $=id=>document.getElementById(id);
 const catalog=Object.values(POOLS).flat();
 const ORIG_TOY_COUNT=76,ORIG_STAGE_COUNT=12;
-function portrait(node,kind){
+export function paintPortrait(node,kind){
   const index=catalog.indexOf(kind);
   if(index>=0&&index<ORIG_TOY_COUNT){
     const rows=Math.ceil(ORIG_TOY_COUNT/8);
@@ -24,6 +24,7 @@ function portrait(node,kind){
     node.style.backgroundPosition='center';
   }
 }
+const portrait=paintPortrait;
 function applyDock(el,sid,index,asVar=false){
   if(index>=0&&index<ORIG_STAGE_COUNT){
     el.style.backgroundImage='url('+docks+')';

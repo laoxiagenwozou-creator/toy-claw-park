@@ -1,0 +1,133 @@
+/* M1 Pluggable Learning Engine UI — aligned with DESIGN.md palette & radii */
+
+.edu-prompt{
+  position:absolute;left:50%;top:clamp(46px,7.2dvh,68px);transform:translateX(-50%);z-index:5;
+  display:flex;align-items:center;gap:clamp(6px,.9vw,11px);max-width:min(90vw,540px);
+  padding:clamp(4px,.75dvh,7px) clamp(8px,1.2vw,14px);
+  border:2px solid #d8bc88;border-radius:18px;
+  background:#fff9e9f5;color:#263f40;
+  box-shadow:0 3px 0 #b17d50,0 7px 18px #182b3342;
+}
+.edu-prompt.is-nudge{border-color:#d9604d;animation:edu-pulse .55s ease}
+.edu-speak-btn,.edu-icon-btn{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  min-width:34px;min-height:34px;border-radius:12px;border:1.5px solid #cdba90;
+  background:#fff4dd;color:#263f40;font-weight:850;padding:0 8px;
+}
+.edu-speak-btn{background:#307e72;border-color:#236158;color:#fffaf0;font-size:clamp(14px,2.2dvh,18px);box-shadow:0 2px 0 #1f534b}
+.edu-speak-btn:active,.edu-icon-btn:active{transform:translateY(1px)}
+.edu-prompt-copy{display:flex;align-items:baseline;gap:7px;min-width:0}
+.edu-prompt-kicker{font-size:clamp(10px,1.55dvh,13px);font-weight:800;color:#257d91;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.edu-prompt-word{font-size:clamp(15px,2.75dvh,24px);font-weight:900;color:#263f40;line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.edu-prompt-hint{
+  display:flex;align-items:center;gap:6px;padding:2px 8px 2px 3px;
+  border-radius:12px;background:#fff1cf;border:1.5px solid #e69b29;
+}
+.edu-prompt-hint .portrait{width:34px;height:34px;flex:none}
+.edu-icon-btn{font-size:14px;padding:0 7px;min-width:32px;min-height:32px}
+.edu-icon-btn[aria-pressed=true]{background:#fde8b2;border-color:#e69b29}
+.machine[data-mode=travel] .edu-prompt{opacity:0;pointer-events:none}
+
+/* 3-second Ear-Training & VAD Follow-Along Flashcard */
+.edu-card-veil{
+  position:fixed;inset:0;z-index:11;display:grid;place-items:center;padding:14px;
+  background:#18323688;backdrop-filter:blur(4px);
+}
+.edu-card{
+  position:relative;overflow:hidden;width:min(94vw,560px);
+  display:grid;grid-template-columns:clamp(98px,24vw,148px) minmax(0,1fr);align-items:center;
+  gap:clamp(12px,2.4vw,22px);
+  padding:clamp(14px,3dvh,26px) clamp(16px,2.8vw,28px) clamp(18px,3.2dvh,28px);
+  border:4px solid #fffcf0;border-radius:27px;
+  background:radial-gradient(ellipse at 14% 0%,#fffdf4,transparent 56%),#fff9e9;
+  color:#263f40;box-shadow:0 8px 0 #b17d50,0 22px 48px #142a3066;
+  animation:edu-pop .28s cubic-bezier(.2,.85,.3,1.08) both;
+}
+.edu-card.is-celebrate{border-color:#ffd668;box-shadow:0 8px 0 #d48e28,0 0 0 4px #ffe58f88,0 22px 48px #142a3066}
+.edu-card-pic{
+  position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;
+  border-radius:22px;background:radial-gradient(circle,#fffdf6 35%,#f7e7c0 100%);
+  border:2px solid #e4cc9a;box-shadow:inset 0 2px 6px #fff;
+}
+.edu-card-pic .portrait{width:84%;height:84%;filter:drop-shadow(0 6px 5px rgba(58,38,16,.24))}
+.edu-card-badge{
+  position:absolute;top:-8px;left:-8px;padding:3px 9px;border-radius:999px;
+  background:#e69b29;color:#fffaf0;font-size:12px;font-weight:900;box-shadow:0 2px 0 #a36a15;
+}
+.edu-card.is-celebrate .edu-card-badge{background:#307e72;box-shadow:0 2px 0 #1d544c}
+.edu-card-body{min-width:0;display:grid;gap:6px;text-align:left}
+.edu-card-kicker{margin:0;font-size:12px;font-weight:850;color:#257d91;letter-spacing:.06em}
+.edu-card-word{margin:0;font-size:clamp(24px,4.8dvh,40px);font-weight:900;line-height:1.1;color:#263f40}
+.edu-card-phrase{margin:0;font-size:clamp(14px,2.3dvh,19px);font-weight:750;color:#4f645e;line-height:1.35}
+.edu-vad-bar{
+  display:flex;align-items:center;gap:8px;margin-top:4px;padding:6px 10px;
+  border-radius:14px;background:#f3ebd3;border:1.5px solid #d8c69e;
+  font-size:13px;font-weight:800;color:#355656;
+}
+.edu-vad-bar.is-listening{background:#e4f4f1;border-color:#5ca79a;color:#1f6158}
+.edu-vad-bar.is-celebrate{background:#fff0be;border-color:#e69b29;color:#7a4a0a}
+.edu-waves{display:inline-flex;align-items:center;gap:3px;height:18px}
+.edu-waves i{display:block;width:4px;height:6px;border-radius:4px;background:#307e72;transition:height .08s ease}
+.edu-card-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:4px}
+.edu-card-actions button{
+  min-height:38px;padding:6px 12px;border-radius:14px;border:1.5px solid #cdba90;
+  background:#fff4dd;color:#263f40;font-size:14px;font-weight:800;
+}
+.edu-card-actions .edu-btn-speak{background:#257d91;border-color:#1c6170;color:#fffaf0}
+.edu-card-actions .edu-btn-cheer{background:#e69b29;border-color:#bd7a16;color:#fffaf0}
+.edu-card-actions .edu-btn-go{background:#307e72;border-color:#236158;color:#fffaf0;margin-left:auto}
+.edu-card-progress{
+  position:absolute;left:0;right:0;bottom:0;height:6px;background:#e8dbb8;
+}
+.edu-card-progress i{
+  display:block;height:100%;width:100%;transform-origin:left center;
+  background:linear-gradient(90deg,#307e72,#e69b29);
+}
+
+/* Parent Settings Learning Section */
+.edu-parent-box{
+  margin-top:14px;padding-top:13px;border-top:1.5px solid #d8d9bf;
+  display:grid;gap:9px;
+}
+.edu-parent-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.edu-parent-head h3{margin:0;font-size:16px;font-weight:850;color:#263f40}
+.edu-parent-tag{padding:2px 8px;border-radius:999px;background:#e4f2ee;color:#256a60;font-size:12px;font-weight:800}
+.edu-mode-pills{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.edu-mode-pill{
+  min-height:42px;padding:7px 10px;border:1.5px solid #b8c2a8;border-radius:14px;
+  background:#fffdf5;color:#355656;font-size:14px;font-weight:800;text-align:center;
+}
+.edu-mode-pill[aria-pressed=true]{
+  background:#307e72;border-color:#236056;color:#fffaf0;box-shadow:0 2px 0 #1f534b;
+}
+.edu-parent-note{margin:0;font-size:13px;line-height:1.45;color:#5a6658}
+.edu-report{
+  padding:9px 11px;border-radius:14px;background:#f4ebd4;border:1px solid #d9c9a3;
+  display:grid;gap:6px;
+}
+.edu-report-metrics{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:13px;font-weight:800;color:#263f40}
+.edu-report-metrics strong{color:#307e72}
+.edu-report-words{display:flex;flex-wrap:wrap;gap:5px}
+.edu-word-chip{
+  display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;
+  background:#fffaf0;border:1px solid #d7c39a;font-size:12px;font-weight:750;color:#263f40;
+}
+.edu-word-chip small{color:#6a7266;font-weight:650}
+.edu-report-foot{display:flex;justify-content:flex-end}
+#edu-reset{min-height:32px;padding:4px 10px;font-size:12px;background:transparent;color:#944132;text-decoration:underline}
+
+@keyframes edu-pop{from{opacity:0;transform:scale(.92) translateY(10px)}to{opacity:1;transform:none}}
+@keyframes edu-pulse{0%,100%{transform:translateX(-50%) scale(1)}40%{transform:translateX(-50%) scale(1.05)}}
+@media(max-height:470px){
+  .edu-prompt{top:38px;padding:3px 8px;border-radius:14px}
+  .edu-speak-btn,.edu-icon-btn{min-width:28px;min-height:28px;font-size:12px}
+  .edu-prompt-word{font-size:14px}
+  .edu-card{grid-template-columns:86px minmax(0,1fr);padding:11px 14px 15px;gap:12px;border-radius:20px}
+  .edu-card-word{font-size:22px}
+  .edu-card-phrase{font-size:13px}
+  .edu-card-actions button{min-height:32px;padding:4px 9px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  .edu-card,.edu-prompt.is-nudge{animation:none}
+  .edu-waves i{transition:none}
+}
