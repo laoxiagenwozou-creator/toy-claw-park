@@ -123,17 +123,17 @@ function run(){
   const controls=bindControls({
     aim,grab,insertCoin,restock,
     playing:()=>mode==='play'&&!busy&&!$('sound-settings').open&&!room?.isOpen()&&!edu.isCardOpen(),
-    prevBay:()=>{if(mode==='play'&&!busy)enter(adjacent(-1));},
-    nextBay:()=>{if(mode==='play'&&!busy)enter(adjacent(1));},
-    toggleGuide:()=>{if(mode==='play'&&!busy)$('guide').click();},
-    openOutlet:()=>{if(mode==='play'&&!busy)$('outlet').click();},
+    prevBay:()=>{if(mode==='play'&&!busy&&!edu.isCardOpen())enter(adjacent(-1));},
+    nextBay:()=>{if(mode==='play'&&!busy&&!edu.isCardOpen())enter(adjacent(1));},
+    toggleGuide:()=>{if(mode==='play'&&!busy&&!edu.isCardOpen())$('guide').click();},
+    openOutlet:()=>{if(mode==='play'&&!busy&&!edu.isCardOpen())$('outlet').click();},
     back:gamepadBack,
     inMenu:()=>mode==='menu'&&!busy&&!document.querySelector('dialog[open]')&&$('credits').hidden,
     inWin:()=>mode==='won'&&!busy&&!$('win').hidden&&!document.querySelector('dialog[open]'),
     menuNav:navigateUI,
     menuConfirm:confirmUI,
   });
-  room=createPlayroom(boards,sound,()=>stage,()=>!busy&&(mode==='play'||mode==='won'),()=>{controls.releaseMovement();stopCarriage();});
+  room=createPlayroom(boards,sound,()=>stage,()=>!busy&&(mode==='play'||mode==='won')&&!edu.isCardOpen(),()=>{controls.releaseMovement();stopCarriage();});
   const medals=createMedalWall(boards,enter,controls,()=>{if(mode==='menu')controls.stopMenuTracking();});
   function showGuideSetting(){
     $('guide').setAttribute('aria-checked',String(arm.showGuide));
@@ -251,6 +251,7 @@ function run(){
   }
   async function enter(id){
     if(mode==='loading'||mode==='travelling'||busy)return;
+    edu.onLeaveStage();
     const machine=$('machine'),viewport=$('viewport');
     window.BudNative?.setGameActive?.(true);sound.unlock();sound.setGame(true);sound.effect('aisle');
     mode='loading';busy=true;$('win').hidden=true;medals.clearWin();
@@ -414,7 +415,7 @@ function run(){
       if(soft)squash(toy,.18*Math.sin(Math.PI*Math.min(t*3,1))*(1-t));
     },t=>t);
     toy.stall=board.poses[index];toy.baseAngle=toy.stall.angle;poseToy(toy,toy.stall,0);
-    edu.onSlip(toy);
+    edu.onSlip(toy,garage.toys);
     say(lift?'玩具滑下来了':'玩具滚开了',retryHint('看看它停在哪里，再瞄一次'));
   }
   async function insertCoin(){
@@ -427,7 +428,8 @@ function run(){
     finally{coinPending=false;refresh();}
   }
   async function grab(){
-    if(mode!=='play'||busy||coinPending||room.isOpen()||!remaining(board))return;
+    if(mode!=='play'||busy||coinPending||room.isOpen()||edu.isCardOpen()||!remaining(board))return;
+    edu.onGrabStart();
     const family=wallet.info();
     if(!family.ready)return;
     if(family.limited&&!family.inserted){
@@ -540,7 +542,7 @@ function run(){
         }catch{
           squash(toy,0);poseToy(toy,toy.stall,0);say('玩具没能存好','玩具已经放回台面');
         }
-      }else{sound.effect('empty');say('这次抓空了',retryHint('把夹爪移到玩具上方，再试一次'));}
+      }else{sound.effect('empty');edu.onEmptyDrop(garage.toys);say('这次抓空了',retryHint('把夹爪移到玩具上方，再试一次'));}
     }
     grabPhase='回位中';refresh();
     if(!hit)await animate(.20,t=>{arm.open=mix(closed,1,t);});
@@ -693,10 +695,11 @@ function run(){
           if(t===1){spin.toy.model.rotation.y=spin.from;spin=null;}}
         const moved=mode==='play'&&!room.isOpen()&&steer(dt);
         const swaying=mode==='play'&&stepPendulum(dt);
+        const eduPulsing=mode==='play'&&edu.tick(now);
         const moving=mode==='play'&&dt>0&&(active||moved);
         sound.drive(moving?Math.hypot(arm.x-soundArm.x,arm.z-soundArm.z)/dt:0,moving?(arm.y-soundArm.y)/dt:0);
         soundArm.x=arm.x;soundArm.y=arm.y;soundArm.z=arm.z;
-        garage.draw(arm,controls.gaze,mustDraw||active||turning||moved||swaying||cameraMoved);mustDraw=false;
+        garage.draw(arm,controls.gaze,mustDraw||active||turning||moved||swaying||eduPulsing||cameraMoved);mustDraw=false;
         if(viewingMedal)medals.updateGaze(controls.gaze,controls.isTracking());
       }else if(viewingMedal){
         controls.updateView(now,viewDt);

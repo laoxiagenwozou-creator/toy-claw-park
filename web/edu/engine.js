@@ -2,6 +2,7 @@ import {eduMeta} from './catalog.js';
 import {createEduProfile,EDU_MODES} from './profile.js';
 import {createVAD} from './vad.js';
 import {createEduUI} from './ui.js';
+import {createTargetHalo} from './halo.js';
 
 const CHEERS=['Awesome!','Great job!','Super star!','Way to go!'];
 
@@ -9,8 +10,9 @@ export function createEduEngine({sound,renderPortrait}){
   const profile=createEduProfile();
   const vad=createVAD();
   const ui=createEduUI({renderPortrait});
+  const halo=createTargetHalo();
 
-  let currentStage=null,currentToys=[],targetKind=null;
+  let currentStage=null,currentToys=[],targetKind=null,missStreak=0;
   let promptTimer=0,cardTimer=0,cardActive=false,cardKind=null,cardSpoken=false,cheerIndex=0;
   let draftMode=profile.mode(),draftVad=profile.vadEnabled();
 
@@ -19,10 +21,34 @@ export function createEduEngine({sound,renderPortrait}){
     if(cardTimer){clearTimeout(cardTimer);cardTimer=0;}
   }
 
+  function liveToys(toys){
+    return (toys||[]).filter(t=>t&&t.kind&&t.model);
+  }
+
   function liveKinds(toys){
     const seen=new Set();
-    for(const t of toys||[]){if(t&&t.kind)seen.add(t.kind);}
+    for(const t of liveToys(toys))seen.add(t.kind);
     return [...seen];
+  }
+
+  function findTargetToy(toys=currentToys){
+    if(!targetKind)return null;
+    return liveToys(toys).find(t=>t.kind===targetKind)||null;
+  }
+
+  function syncHalo(){
+    if(!profile.isActive()||!targetKind||missStreak<2||cardActive){
+      halo.clear();
+      ui.setPromptMeta({missStreak,halo:false});
+      return;
+    }
+    const toy=findTargetToy();
+    if(toy&&halo.attach(toy)){
+      ui.setPromptMeta({missStreak,halo:true});
+    }else{
+      halo.clear();
+      ui.setPromptMeta({missStreak,halo:false});
+    }
   }
 
   function pickTarget(toys,excludeKind=null){
@@ -42,6 +68,8 @@ export function createEduEngine({sound,renderPortrait}){
 
   function assignTarget(toys,{speak=true,exclude=null,delayMs=0,prefix='Find the'}={}){
     currentToys=toys||[];
+    halo.clear();
+    missStreak=0;
     if(!profile.isActive()){targetKind=null;ui.hidePrompt();return;}
     const next=pickTarget(currentToys,exclude);
     targetKind=next;
@@ -49,6 +77,7 @@ export function createEduEngine({sound,renderPortrait}){
     const meta=eduMeta(next);
     profile.recordExposure(next);
     ui.showPrompt(next,meta);
+    ui.setPromptMeta({missStreak:0,halo:false});
     if(speak){
       if(promptTimer)clearTimeout(promptTimer);
       if(delayMs>0){
@@ -59,11 +88,19 @@ export function createEduEngine({sound,renderPortrait}){
     }
   }
 
+  function registerMiss(toys){
+    if(toys)currentToys=toys;
+    if(!profile.isActive()||!targetKind)return;
+    missStreak++;
+    profile.recordMiss(targetKind);
+    syncHalo();
+  }
+
   function closeCard({askNext=true}={}){
     if(!cardActive)return;
     cardActive=false;
     if(cardTimer){clearTimeout(cardTimer);cardTimer=0;}
-    vad.stop();
+    vad.stop({silent:true});
     ui.hideCard();
     if(askNext&&currentStage&&profile.isActive()){
       const available=liveKinds(currentToys);
@@ -72,9 +109,12 @@ export function createEduEngine({sound,renderPortrait}){
           assignTarget(currentToys,{speak:true,delayMs:260,prefix:'Now find the'});
         }else{
           ui.showPrompt(targetKind,eduMeta(targetKind));
+          syncHalo();
         }
       }else{
         targetKind=null;
+        missStreak=0;
+        halo.clear();
         ui.hidePrompt();
       }
     }
@@ -83,7 +123,7 @@ export function createEduEngine({sound,renderPortrait}){
   function celebrateVoice(){
     if(!cardActive||cardSpoken||!cardKind)return;
     cardSpoken=true;
-    vad.stop();
+    vad.stop({silent:true});
     profile.recordSpoken(cardKind);
     ui.celebrateCard();
     sound.effect('win');
@@ -94,21 +134,35 @@ export function createEduEngine({sound,renderPortrait}){
     cardTimer=setTimeout(()=>closeCard({askNext:true}),1750);
   }
 
+  function handleVadState(st){
+    if(!cardActive||cardSpoken)return;
+    if(st==='listening'){
+      ui.setVadState('listening','麦克风已听着，大声跟我读！',{hideMic:false});
+    }else if(st==='denied'){
+      ui.setVadState('denied','未开启麦克风权限，点「我也读啦！」得星星',{hideMic:true});
+    }else if(st==='unsupported'){
+      ui.setVadState('unsupported','当前设备不支持麦克风，点「我也读啦！」得星星',{hideMic:true});
+    }else if(st==='error'){
+      ui.setVadState('error','麦克风暂时不可用，点「我也读啦！」得星星',{hideMic:true});
+    }else if(st==='stopped'){
+      ui.setVadState('stopped','大声跟读一遍，点「我也读啦！」得星星',{hideMic:false});
+    }
+  }
+
   function startListeningForCard(){
     if(!cardActive||cardSpoken)return;
-    if(!profile.vadEnabled()||!vad.isSupported()){
-      ui.setVadState('idle','大声跟读一遍，点「我也读啦！」得星星');
+    if(!profile.vadEnabled()){
+      ui.setVadState('stopped','大声跟读一遍，点「我也读啦！」得星星',{hideMic:true});
+      return;
+    }
+    if(!vad.isSupported()){
+      handleVadState('unsupported');
       return;
     }
     vad.start({
       maxMs:3800,
       onLevel:lv=>ui.setVadLevel(lv),
-      onState:st=>{
-        if(!cardActive||cardSpoken)return;
-        if(st==='listening')ui.setVadState('listening','麦克风已听着，大声跟我读！');
-        else if(st==='unavailable')ui.setVadState('idle','大声跟读一遍，点「我也读啦！」得星星');
-        else if(st==='timeout')ui.setVadState('idle','下次再大声跟读哦！');
-      },
+      onState:handleVadState,
       onDetected:()=>celebrateVoice(),
     });
   }
@@ -116,15 +170,16 @@ export function createEduEngine({sound,renderPortrait}){
   function openCatchCard(kind,isTarget){
     if(promptTimer){clearTimeout(promptTimer);promptTimer=0;}
     if(cardTimer){clearTimeout(cardTimer);cardTimer=0;}
-    vad.stop();
+    vad.stop({silent:true});
+    halo.clear();
     cardActive=true;
     cardKind=kind;
     cardSpoken=false;
     const meta=eduMeta(kind);
     const totalMs=profile.vadEnabled()&&vad.isSupported()?5200:3400;
     ui.showCard({kind,meta,isTarget,durationMs:totalMs});
-    // Speak word + playful toddler phrase, then activate VAD mic right after audio finishes
-    // so the device's own speaker never self-triggers the microphone.
+    // Speak word + playful phrase, then activate VAD right after speech finishes
+    // so device speakers never self-trigger the microphone.
     sound.speak({
       text:`${meta.en}! ${meta.phrase}`,
       lang:'en-US',
@@ -138,18 +193,49 @@ export function createEduEngine({sound,renderPortrait}){
     cardTimer=setTimeout(()=>closeCard({askNext:true}),totalMs);
   }
 
+  function triggerExport(){
+    try{
+      const json=profile.exportData();
+      const d=new Date();
+      const stamp=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+      const blob=new Blob([json],{type:'application/json'});
+      const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');
+      a.href=url;a.download=`toy-claw-edu-backup-${stamp}.json`;
+      document.body.append(a);a.click();a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),1500);
+      ui.showIONote('已导出学习进度备份文件。',false);
+    }catch{
+      ui.showIONote('导出失败，请重试。',true);
+    }
+  }
+
+  function triggerImport(rawText){
+    const res=profile.importData(rawText);
+    if(!res.ok){
+      ui.showIONote('导入失败：'+res.error,true);
+      return;
+    }
+    draftMode=profile.mode();
+    draftVad=profile.vadEnabled();
+    ui.renderParent(res.summary);
+    ui.showIONote(`已恢复 ${res.summary.learned} 个词的学习记录。`,false);
+  }
+
   // Bind UI & parent settings interactions
   ui.bindEvents({
-    onReplay:()=>{if(targetKind){ui.pulsePrompt();speakPrompt(targetKind,'Find the');}},
-    onHint:()=>{if(targetKind){ui.revealHint(2500);speakPrompt(targetKind,'Look! Find the');}},
+    onReplay:()=>{vad.prepare();if(targetKind){ui.pulsePrompt();speakPrompt(targetKind,'Find the');}},
+    onHint:()=>{vad.prepare();if(targetKind){ui.revealHint(2500);speakPrompt(targetKind,'Look! Find the');}},
     onSkip:()=>{
+      vad.prepare();
       if(!profile.isActive()||!currentStage)return;
       assignTarget(currentToys,{speak:true,exclude:targetKind,prefix:'Find the'});
     },
     onCardSpeak:()=>{
+      vad.prepare();
       if(!cardActive||!cardKind)return;
       const meta=eduMeta(cardKind);
-      vad.stop();
+      vad.stop({silent:true});
       if(cardTimer)clearTimeout(cardTimer);
       ui.restartCardBar(4200);
       cardTimer=setTimeout(()=>closeCard({askNext:true}),4200);
@@ -170,12 +256,16 @@ export function createEduEngine({sound,renderPortrait}){
     },
     onVadChange:checked=>{
       draftVad=Boolean(checked);
+      if(draftVad)vad.prepare();
       ui.renderParent({...profile.summary(),mode:draftMode,vad:draftVad});
     },
     onReset:()=>{
       profile.resetProgress();
+      ui.showIONote('已清空学习记录。',false);
       ui.renderParent({...profile.summary(),mode:draftMode,vad:draftVad});
     },
+    onExport:triggerExport,
+    onImportText:triggerImport,
   });
 
   // Sync parent settings draft when opening & commit when saving (strictly independent of wallet.js!)
@@ -186,6 +276,7 @@ export function createEduEngine({sound,renderPortrait}){
     profile.sync();
     draftMode=profile.mode();
     draftVad=profile.vadEnabled();
+    ui.showIONote('');
     ui.renderParent(profile.summary());
   }
   parentOpen?.addEventListener('click',refreshParentPanel);
@@ -193,7 +284,8 @@ export function createEduEngine({sound,renderPortrait}){
   parentSave?.addEventListener('click',()=>{
     profile.setConfig({mode:draftMode,vad:draftVad});
     if(!profile.isActive()){
-      clearTimers();vad.stop();ui.hideCard();ui.hidePrompt();targetKind=null;
+      clearTimers();vad.stop({silent:true});halo.clear();sound.stopSpeech();
+      ui.hideCard();ui.hidePrompt();targetKind=null;missStreak=0;
     }
   });
   window.addEventListener('storage',e=>{
@@ -204,11 +296,20 @@ export function createEduEngine({sound,renderPortrait}){
     isActive:()=>profile.isActive(),
     mode:()=>profile.mode(),
     targetKind:()=>profile.isActive()?targetKind:null,
+    missStreak:()=>missStreak,
+    hasHalo:()=>halo.isActive(),
     isCardOpen:()=>cardActive||ui.isCardOpen(),
     closeCard:()=>closeCard({askNext:true}),
+    exportData:()=>profile.exportData(),
+    importData:raw=>profile.importData(raw),
+    // Synchronous user-gesture hook to unlock & reuse VAD AudioContext on iOS Safari.
+    onGrabStart(){
+      if(profile.isActive()&&profile.vadEnabled())vad.prepare();
+    },
     onEnterStage(stage,toys){
-      clearTimers();vad.stop();ui.hideCard();cardActive=false;
-      currentStage=stage;currentToys=toys||[];
+      sound.stopSpeech();
+      clearTimers();vad.stop({silent:true});halo.clear();ui.hideCard();cardActive=false;
+      currentStage=stage;currentToys=toys||[];missStreak=0;
       profile.sync();
       if(!profile.isActive()){targetKind=null;ui.hidePrompt();return;}
       assignTarget(currentToys,{speak:true,delayMs:340,prefix:'Find the'});
@@ -216,11 +317,14 @@ export function createEduEngine({sound,renderPortrait}){
     onBoardChanged(stage,toys){
       if(stage!==currentStage)return;
       currentToys=toys||[];
-      if(!profile.isActive()){targetKind=null;ui.hidePrompt();return;}
+      halo.clear();
+      if(!profile.isActive()){targetKind=null;missStreak=0;ui.hidePrompt();return;}
       const available=liveKinds(currentToys);
-      if(!available.length){targetKind=null;ui.hidePrompt();return;}
+      if(!available.length){targetKind=null;missStreak=0;ui.hidePrompt();return;}
       if(!cardActive&&(!targetKind||!available.includes(targetKind))){
         assignTarget(currentToys,{speak:true,delayMs:260,prefix:'Find the'});
+      }else{
+        syncHalo();
       }
     },
     onTapToy(toy){
@@ -232,8 +336,9 @@ export function createEduEngine({sound,renderPortrait}){
     catchChance(baseChance,toy){
       if(!profile.isActive()||!toy?.kind)return baseChance;
       if(toy.kind===targetKind){
-        // Reward finding the right English toy while preserving explicit 0% parent setting.
-        return baseChance===0?0:Math.max(baseChance,Math.min(95,baseChance+40));
+        if(baseChance===0)return 0;
+        if(missStreak>=2)return 100;
+        return Math.max(baseChance,Math.min(95,baseChance+25));
       }
       return baseChance;
     },
@@ -241,30 +346,60 @@ export function createEduEngine({sound,renderPortrait}){
       currentToys=toys||[];
       if(!profile.isActive()||!toy?.kind)return;
       const isTarget=toy.kind===targetKind;
-      profile.recordCatch(toy.kind,isTarget);
-      if(isTarget)targetKind=null;
+      halo.clear();
+      if(isTarget){
+        profile.recordCatch(toy.kind,true);
+        targetKind=null;
+        missStreak=0;
+        ui.setPromptMeta({missStreak:0,halo:false});
+      }else{
+        profile.recordCatch(toy.kind,false);
+        if(targetKind){
+          missStreak++;
+          profile.recordMiss(targetKind);
+        }
+      }
       openCatchCard(toy.kind,isTarget);
     },
-    onSlip(toy){
+    onSlip(toy,toys){
+      if(toys)currentToys=toys;
       if(!profile.isActive()||!toy?.kind||!targetKind)return;
-      if(toy.kind!==targetKind){
+      registerMiss(toys);
+      ui.pulsePrompt();
+      if(toy.kind===targetKind){
+        const meta=eduMeta(toy.kind);
+        sound.speak({text:`Almost! Try the ${meta.en} again!`,lang:'en-US',rate:.90,pitch:1.10});
+      }else{
         const other=eduMeta(toy.kind),goal=eduMeta(targetKind);
-        ui.pulsePrompt();
         sound.speak({text:`That is ${other.en}. Find the ${goal.en}!`,lang:'en-US',rate:.90,pitch:1.08});
       }
     },
+    onEmptyDrop(toys){
+      if(!profile.isActive()||!targetKind)return;
+      registerMiss(toys);
+      ui.pulsePrompt();
+      const goal=eduMeta(targetKind);
+      sound.speak({text:`Try again! Find the ${goal.en}!`,lang:'en-US',rate:.90,pitch:1.08});
+    },
+    tick(now){
+      return halo.tick(now);
+    },
     onWin(){
-      // Close any active catch card cleanly so the victory medal takes center stage.
+      halo.clear();
+      missStreak=0;
       closeCard({askNext:false});
       ui.hidePrompt();
     },
     onLeaveStage(){
+      sound.stopSpeech();
       clearTimers();
-      vad.stop();
+      vad.stop({silent:true});
+      halo.clear();
       cardActive=false;
       currentStage=null;
       currentToys=[];
       targetKind=null;
+      missStreak=0;
       ui.hideCard();
       ui.hidePrompt();
     },

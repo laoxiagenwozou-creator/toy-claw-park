@@ -100,7 +100,7 @@ export function createSound(){
         if(hadUtterance)setTimeout(speakNow,40);else speakNow();
         return true;
       }
-    }catch{}
+    }catch{restoreMusic(ticket);}
     effect('dock');
     setTimeout(()=>{if(ticket===speechTicket)onEnd?.();},260);
     return true;

@@ -1,8 +1,27 @@
 // Lightweight local-only Voice Activity Detector (RMS energy over adaptive ambient floor).
-// Never records, saves, or uploads any audio; immediately stops mic tracks when done.
+// Reuses a single module-level AudioContext (iOS Safari safe), never records/uploads audio,
+// and always disconnects source + stops MediaStream tracks on stop().
+// Standardized states: 'unsupported' | 'denied' | 'error' | 'listening' | 'stopped'
+
+let sharedCtx=null;
+
+function getAudioContext(){
+  if(typeof window==='undefined')return null;
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return null;
+  if(!sharedCtx||sharedCtx.state==='closed')sharedCtx=new AC();
+  return sharedCtx;
+}
+
+export function classifyMicError(err){
+  const name=String(err?.name||'');
+  if(name==='NotAllowedError'||name==='PermissionDeniedError')return 'denied';
+  return 'error';
+}
 
 export function createVAD(){
-  let stream=null,ctx=null,source=null,analyser=null,raf=0,timer=0,session=0,active=false;
+  let stream=null,source=null,analyser=null,raf=0,timer=0,session=0,active=false;
+  let stateHandler=null;
 
   function isSupported(){
     return typeof navigator!=='undefined'
@@ -10,29 +29,55 @@ export function createVAD(){
       && (typeof AudioContext!=='undefined'||typeof webkitAudioContext!=='undefined');
   }
 
-  function stop(){
-    ++session;
-    active=false;
+  // Call synchronously inside a user gesture (e.g. tap Grab / Replay / Toggle)
+  // so iOS Safari unlocks & reuses the single AudioContext cleanly.
+  function prepare(){
+    if(!isSupported())return false;
+    try{
+      const c=getAudioContext();
+      if(c&&c.state==='suspended')c.resume().catch(()=>{});
+      return Boolean(c);
+    }catch{return false;}
+  }
+
+  function releaseMedia(){
     if(raf){cancelAnimationFrame(raf);raf=0;}
     if(timer){clearTimeout(timer);timer=0;}
     try{source?.disconnect();}catch{}
+    try{analyser?.disconnect();}catch{}
     source=null;analyser=null;
     if(stream){
       for(const track of stream.getTracks()){try{track.stop();}catch{}}
       stream=null;
     }
-    if(ctx){
-      const old=ctx;ctx=null;
-      try{old.close().catch?.(()=>{});}catch{}
-    }
+  }
+
+  function stop({silent=false}={}){
+    const wasActive=active;
+    ++session;
+    active=false;
+    releaseMedia();
+    if(!silent&&wasActive)stateHandler?.('stopped');
+    stateHandler=null;
   }
 
   async function start({onLevel=()=>{},onDetected=()=>{},onState=()=>{},maxMs=4500}={}){
-    stop();
+    stop({silent:true});
     const ticket=++session;
-    if(!isSupported()){onState('unavailable');return false;}
-    onState('requesting');
+    stateHandler=onState;
+    if(!isSupported()){
+      stateHandler=null;
+      onState('unsupported');
+      return false;
+    }
     try{
+      const c=getAudioContext();
+      if(!c){
+        stateHandler=null;
+        onState('unsupported');
+        return false;
+      }
+      if(c.state==='suspended'){try{await c.resume();}catch{}}
       const media=await navigator.mediaDevices.getUserMedia({
         audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},
         video:false,
@@ -42,12 +87,8 @@ export function createVAD(){
         return false;
       }
       stream=media;
-      const AC=window.AudioContext||window.webkitAudioContext;
-      ctx=new AC();
-      if(ctx.state==='suspended'){try{await ctx.resume();}catch{}}
-      if(ticket!==session){stop();return false;}
-      source=ctx.createMediaStreamSource(stream);
-      analyser=ctx.createAnalyser();
+      source=c.createMediaStreamSource(stream);
+      analyser=c.createAnalyser();
       analyser.fftSize=512;
       analyser.smoothingTimeConstant=.45;
       source.connect(analyser);
@@ -60,7 +101,7 @@ export function createVAD(){
       onState('listening');
 
       timer=setTimeout(()=>{
-        if(ticket===session){stop();onState('timeout');}
+        if(ticket===session)stop({silent:false});
       },maxMs);
 
       function poll(now){
@@ -87,13 +128,12 @@ export function createVAD(){
           }else{
             quietStreak+=dt;
             if(quietStreak>150)voicedMs=Math.max(0,voicedMs-dt*1.5);
-            // Gently track ambient room noise downward/upward during silence.
             floor=floor*.97+rms*.03;
           }
           if(voicedMs>=200){
-            stop();
-            onState('detected');
-            onDetected();
+            const detectedCb=onDetected;
+            stop({silent:false});
+            detectedCb();
             return;
           }
         }
@@ -101,11 +141,17 @@ export function createVAD(){
       }
       raf=requestAnimationFrame(poll);
       return true;
-    }catch{
-      if(ticket===session){stop();onState('unavailable');}
+    }catch(err){
+      if(ticket===session){
+        const kind=classifyMicError(err);
+        releaseMedia();
+        active=false;
+        stateHandler=null;
+        onState(kind);
+      }
       return false;
     }
   }
 
-  return {isSupported,start,stop,isActive:()=>active};
+  return {isSupported,prepare,start,stop,isActive:()=>active};
 }
