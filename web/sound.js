@@ -75,9 +75,9 @@ export function createSound(){
         };
         line.start();
         return true;
-      }catch{audioClips.delete(audioUrl);}
+      }catch{audioClips.delete(audioUrl);restoreMusic(ticket);}
     }
-    if(!text)return false;
+    if(!text){restoreMusic(ticket);return false;}
     try{
       if(window.speechSynthesis&&typeof SpeechSynthesisUtterance!=='undefined'){
         const utter=new SpeechSynthesisUtterance(text);

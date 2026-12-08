@@ -242,12 +242,29 @@ export function createEduEngine({sound,renderPortrait,wallet=null,onVisualChange
       if(!coinActive||coinSolved||!coinQuestion)return;
       if(picked===coinQuestion.answer){
         coinSolved=true;
-        ui.celebrateCoinWin(btn);
-        sound.effect('coin');
-        let awarded=false;
-        try{awarded=Boolean(await wallet?.earnCoins?.(3));}catch{awarded=false;}
-        profile.recordMathSolved(awarded?3:0);
-        sound.speak({text:'Awesome! Three coins for you!',lang:'en-US',rate:.92,pitch:1.12});
+        let awarded=false,errored=false;
+        try{
+          awarded=Boolean(await wallet?.earnCoins?.(3));
+        }catch{
+          errored=true;
+        }
+        if(!coinActive)return;
+        if(errored){
+          coinSolved=false;
+          ui.showCoinNotice('投币口暂时忙，再点一次试试！','Coin slot is busy, tap again!',{win:false});
+          return;
+        }
+        if(awarded){
+          ui.celebrateCoinWin(btn);
+          sound.effect('coin');
+          profile.recordMathSolved(3);
+          sound.speak({text:'Awesome! Three coins for you!',lang:'en-US',rate:.92,pitch:1.12});
+        }else{
+          ui.showCoinNotice('答对啦！当前游戏币已充足，直接玩吧！','Great job! Your coins are ready!',{win:true,btn});
+          sound.effect('win');
+          profile.recordMathSolved(0);
+          sound.speak({text:'Great job! You got it right!',lang:'en-US',rate:.92,pitch:1.12});
+        }
         onVisualChange?.();
         modalTimer=setTimeout(()=>closeCoinMachine(),1200);
       }else{
@@ -400,9 +417,26 @@ export function createEduEngine({sound,renderPortrait,wallet=null,onVisualChange
     ui.showIONote(`已恢复 ${res.summary.learned} 个词的学习记录。`,false);
   }
 
+  function replayCurrentPrompt(){
+    if(!targetKind||!profile.isActive())return;
+    const mode=profile.mode();
+    const meta=eduMeta(targetKind);
+    if(mode===EDU_MODES.MATH_L1){
+      if(!currentMath||currentMath.kind!==targetKind)currentMath=buildMathMission(targetKind);
+      sound.speak({text:currentMath.spoken,lang:'en-US',rate:.88,pitch:1.08});
+      return;
+    }
+    if(mode===EDU_MODES.MIX_L2){
+      const l2=currentL2||buildL2Instruction(meta);
+      sound.speak({text:l2.spoken,lang:'en-US',rate:.88,pitch:1.08});
+      return;
+    }
+    sound.speak({text:`Find the ${meta.en}!`,lang:'en-US',audioUrl:meta.audio,rate:.88,pitch:1.08});
+  }
+
   // Bind UI & parent settings interactions
   ui.bindEvents({
-    onReplay:()=>{vad.prepare();if(targetKind){ui.pulsePrompt();speakPrompt(targetKind,'Find the');}},
+    onReplay:()=>{vad.prepare();if(targetKind){ui.pulsePrompt();replayCurrentPrompt();}},
     onHint:()=>{
       vad.prepare();
       if(!targetKind)return;
@@ -484,6 +518,13 @@ export function createEduEngine({sound,renderPortrait,wallet=null,onVisualChange
       ui.hideCard();ui.hideCoinMachine();ui.hideSuperQuiz();ui.hidePrompt();
       syncSuperUI();targetKind=null;missStreak=0;
       onVisualChange?.();
+    }else if(currentStage&&currentToys?.length){
+      clearTimers();vad.stop({silent:true});halo.clear();sound.stopSpeech();
+      coinActive=false;superActive=false;cardActive=false;
+      ui.hideCard();ui.hideCoinMachine();ui.hideSuperQuiz();
+      syncSuperUI(false);
+      assignTarget(currentToys,{speak:true});
+      onVisualChange?.();
     }
   });
   window.addEventListener('storage',e=>{
@@ -549,9 +590,9 @@ export function createEduEngine({sound,renderPortrait,wallet=null,onVisualChange
     },
     catchChance(baseChance,toy){
       if(!profile.isActive()||!toy?.kind)return baseChance;
+      if(baseChance===0)return 0;
       if(superClaw)return 100;
       if(toy.kind===targetKind){
-        if(baseChance===0)return 0;
         if(missStreak>=2)return 100;
         return Math.max(baseChance,Math.min(95,baseChance+25));
       }

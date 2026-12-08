@@ -69,7 +69,7 @@ const nativeHtml = source.replace('__PARK_LOGO__','media/park-logo.webp').replac
   .replace("<style>/* STYLES */</style>",'<link rel="stylesheet" href="park.css">')
   .replace("<script>/* BUNDLE */</script>",nativeVoiceTag+'<script src="game.js"></script>')
   .replace("script-src 'unsafe-inline'", "script-src 'self'").replace("style-src 'unsafe-inline'", "style-src 'self' 'unsafe-inline'")
-  .replace("img-src data:", "img-src 'self' data:").replace("connect-src blob:", "connect-src 'self' blob:");
+  .replace("img-src data:", "img-src 'self' data:").replace("media-src data:", "media-src 'self' data:").replace("connect-src blob:", "connect-src 'self' blob:");
 const nativeEduCopies = eduVoiceFiles.length ? [
   save(join(assets,'edu-voices-boot.js'),"window.__EDU_VOICE_BASE__='edu-voices/';\n"),
   ...eduVoiceFiles.map(async file=>save(join(assets,'edu-voices',file),await readFile(join(eduVoiceDir,file)))),

@@ -468,6 +468,14 @@ export function createEduUI({renderPortrait}){
     }
   }
 
+  function showCoinNotice(zh,en,{win=false,btn=null}={}){
+    $('edu-coin-card').classList.toggle('is-win',Boolean(win));
+    if(btn&&win)btn.classList.add('is-correct');
+    $('edu-coin-prompt').textContent=zh;
+    $('edu-coin-sub').textContent=en;
+    $('edu-coin-shower').replaceChildren();
+  }
+
   function markCoinWrong(btn,question){
     if(btn){
       btn.classList.remove('is-wrong');
@@ -630,7 +638,7 @@ export function createEduUI({renderPortrait}){
     showPrompt,setPromptMeta,hidePrompt,pulsePrompt,revealHint,
     syncSuperButton,
     showCard,restartCardBar,celebrateCard,hideCard,
-    showCoinMachine,celebrateCoinWin,markCoinWrong,hideCoinMachine,
+    showCoinMachine,celebrateCoinWin,showCoinNotice,markCoinWrong,hideCoinMachine,
     showSuperQuiz,celebrateSuperWin,markSuperWrong,hideSuperQuiz,
     isCardOpen,isCoinOpen,isSuperOpen,isAnyModalOpen,
     setVadLevel,setVadState,

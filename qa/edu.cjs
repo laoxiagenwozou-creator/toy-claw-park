@@ -48,10 +48,17 @@ function runUnitChecks(){
           generic:classifyMicError(new Error('boom')),
         };
 
-        // L2 Dual-attribute + Phonics checks
+        // L2 Dual-attribute + Phonics checks across ALL 316 catalog entries (no raw IPA '/' in hintSpoken!)
         const l2Fire=buildL2Instruction(EDU_CATALOG.fire);
         const l2Penguin=buildL2Instruction(EDU_CATALOG.snowPenguin);
         const phChick=extractPhonics('chick');
+        const badHints=[];
+        for(const id of ids){
+          const info=buildL2Instruction(EDU_CATALOG[id]);
+          if(!info.hintSpoken||info.hintSpoken.includes('/')||!/Starts with the letter/i.test(info.hintSpoken)){
+            badHints.push({id,hintSpoken:info.hintSpoken});
+          }
+        }
 
         // Math L1 (1..5) and L2 (<=10) stress checks
         let seed=42;
@@ -128,8 +135,8 @@ function runUnitChecks(){
         const removedAfterClear=!parent.getObjectByName('edu-target-halo');
 
         console.log(JSON.stringify({
-          total:ids.length,missing,invalid,audioResolve,vadStates,
-          l2Fire:{phrase:l2Fire.phrase,letters:l2Fire.phonics.letters,phoneme:l2Fire.phonics.phoneme},
+          total:ids.length,missing,invalid,audioResolve,vadStates,badHints,
+          l2Fire:{phrase:l2Fire.phrase,letters:l2Fire.phonics.letters,phoneme:l2Fire.phonics.phoneme,hintSpoken:l2Fire.hintSpoken},
           l2Penguin:l2Penguin.phrase,
           phChick,
           mathChecks:{l1Ok,l2Ok,sawL1Count,sawL1Add,sawL2Add,sawL2Sub,sqMathKind:sqMath.kind,sqL2Kind:sqL2.kind,sqL2Phonics:Boolean(sqL2.phonics)},
@@ -167,6 +174,8 @@ function runUnitChecks(){
   assert.equal(r.l2Fire.phrase,'fast red fire truck');
   assert.equal(r.l2Fire.letters,'F');
   assert.equal(r.l2Fire.phoneme,'/f/');
+  assert.match(r.l2Fire.hintSpoken,/Starts with the letter F, like fish!/);
+  assert.deepEqual(r.badHints,[]);
   assert.equal(r.l2Penguin,'cute blue penguin');
   assert.equal(r.phChick.letters,'Ch');
   assert.equal(r.mathChecks.l1Ok,true);
@@ -198,6 +207,101 @@ function runUnitChecks(){
   return r;
 }
 
+async function runEngineEdgeChecks(browser){
+  const bundle=esbuild.buildSync({
+    stdin:{
+      contents:`
+        import {createEduEngine} from './web/edu/engine.js';
+        import {EDU_MODES} from './web/edu/profile.js';
+        window.__createEduEngine=createEduEngine;
+        window.__EDU_MODES=EDU_MODES;
+      `,
+      resolveDir:path.resolve(__dirname,'..'),
+      loader:'js',
+    },
+    bundle:true,write:false,format:'iife',loader:{'.glb':'empty'},
+  }).outputFiles[0].text;
+  const page=await browser.newPage({viewport:{width:900,height:600}});
+  try{
+    await page.route('http://edu.test/',route=>route.fulfill({
+      status:200,contentType:'text/html; charset=utf-8',
+      body:`<!doctype html><html><body>
+        <div id="park-app">
+          <div id="viewport"></div>
+          <div class="console-bar"><div id="view-options"></div></div>
+          <button id="grab"></button>
+          <div id="parent-controls"><div class="dialog-actions"><button id="parent-save"></button></div></div>
+        </div>
+      </body></html>`,
+    }));
+    await page.goto('http://edu.test/');
+    await page.addScriptTag({content:bundle});
+    const res=await page.evaluate(async()=>{
+      const spoken=[],effects=[];
+      const sound={
+        speak(opts){spoken.push(opts.text);opts.onEnd?.();return Promise.resolve(true);},
+        stopSpeech(){},
+        effect(name){effects.push(name);},
+      };
+      let walletMode='reject';
+      const wallet={
+        async earnCoins(){
+          if(walletMode==='reject')throw new Error('tx busy');
+          if(walletMode==='false')return false;
+          return true;
+        },
+      };
+      localStorage.setItem('toy-park-edu-v1',JSON.stringify({
+        version:1,mode:'en-l1',vad:false,words:{},totals:{targetHits:0,wrongHits:0,spoken:0}
+      }));
+      const edu=window.__createEduEngine({sound,renderPortrait:()=>{},wallet});
+      const fakeToy={kind:'fire',model:{parent:null,position:{x:0,y:0,z:0}},shape:{cx:0,cz:0,hx:.5,hz:.5}};
+      edu.onEnterStage('town',[fakeToy]);
+
+      // 1) baseChance === 0 MUST return 0 even with superClaw === true!
+      edu.activateSuperClaw();
+      const chanceZeroWithSuper=edu.catchChance(0,fakeToy);
+      const chanceThirtyWithSuper=edu.catchChance(30,fakeToy);
+      edu.consumeSuperClaw();
+
+      // 2) earnCoins rejecting: must NOT speak 'Three coins', must stay open & allow retry!
+      spoken.length=0;
+      edu.openCoinMachine();
+      document.querySelector('#edu-coin-choices button[data-correct="true"]').click();
+      await new Promise(r=>setTimeout(r,40));
+      const openAfterReject=!document.getElementById('edu-coin-veil').hidden;
+      const spokeThreeOnReject=spoken.some(t=>/Three coins/i.test(t));
+      const busyPrompt=document.getElementById('edu-coin-prompt').textContent;
+
+      // 3) Retry with earnCoins returning false: must NOT speak 'Three coins', shows honest praise!
+      walletMode='false';
+      spoken.length=0;
+      document.querySelector('#edu-coin-choices button[data-correct="true"]').click();
+      await new Promise(r=>setTimeout(r,40));
+      const spokeThreeOnFalse=spoken.some(t=>/Three coins/i.test(t));
+      const spokeGreatOnFalse=spoken.some(t=>/Great job/i.test(t));
+      const falsePrompt=document.getElementById('edu-coin-prompt').textContent;
+      const summaryAfterFalse=JSON.parse(localStorage.getItem('toy-park-edu-v1')).totals;
+
+      return {
+        chanceZeroWithSuper,chanceThirtyWithSuper,
+        openAfterReject,spokeThreeOnReject,busyPrompt,
+        spokeThreeOnFalse,spokeGreatOnFalse,falsePrompt,
+        coinsEarnedOnFalse:summaryAfterFalse.coinsEarned||0,
+      };
+    });
+    assert.equal(res.chanceZeroWithSuper,0,'baseChance === 0 must override superClaw');
+    assert.equal(res.chanceThirtyWithSuper,100,'superClaw must boost non-zero baseChance to 100');
+    assert.equal(res.openAfterReject,true,'Coin machine must stay open on earnCoins rejection so child can retry');
+    assert.equal(res.spokeThreeOnReject,false,'Must NOT speak Three coins when earnCoins rejects');
+    assert.match(res.busyPrompt,/暂时忙/);
+    assert.equal(res.spokeThreeOnFalse,false,'Must NOT speak Three coins when earnCoins returns false');
+    assert.equal(res.spokeGreatOnFalse,true);
+    assert.match(res.falsePrompt,/已充足/);
+    assert.equal(res.coinsEarnedOnFalse,0);
+  }finally{await page.close();}
+}
+
 async function openParentWithPin(page,pin='4826'){
   await page.locator('#parent-open').tap();
   await page.locator('#parent-pin').fill(pin);
@@ -212,6 +316,7 @@ async function openParentWithPin(page,pin='4826'){
 
   const browser=await chromium.launch({headless:true});
   try{
+    await runEngineEdgeChecks(browser);
     const page=await browser.newPage({viewport:{width:1180,height:820},offline:true,hasTouch:true});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
@@ -366,7 +471,23 @@ async function openParentWithPin(page,pin='4826'){
     await page.waitForFunction(()=>document.querySelector('#coin-balance')?.innerText==='余 3 枚',null,{timeout:5000});
     assert.equal(await page.locator('#coin-action').innerText(),'投币');
 
-    // 7) Super Claw Charge: tap #edu-super-btn -> solve quiz -> golden claw -> 100% 1st-try catch -> auto-consume!
+    // Verify native multi-file CSP contains media-src 'self' data: blob: when assets/index.html is present
+    const nativeIndex=path.resolve(__dirname,'../build/assets/index.html');
+    if(fs.existsSync(nativeIndex)){
+      const nativeSrc=fs.readFileSync(nativeIndex,'utf8');
+      assert.match(nativeSrc,/media-src 'self' data: blob:/,'Expected native CSP to allow media-src self/data/blob');
+    }
+
+    // 7) Super Claw Charge: tap #edu-super-btn -> solve quiz -> golden claw!
+    //    First verify EMPTY DROP does NOT consume Super Claw; then verify REAL CATCH DOES consume it!
+    await page.locator('#edu-replay').tap();
+    const lastReplay=await page.evaluate(()=>window.__spoken[window.__spoken.length-1]?.text||'');
+    assert.match(lastReplay,/^Find the /,'Expected mix-l2 replay to speak full L2 instruction');
+    await page.locator('#edu-hint-btn').tap();
+    const lastHint=await page.evaluate(()=>window.__spoken[window.__spoken.length-1]?.text||'');
+    assert.ok(!lastHint.includes('/'),'Expected L2 Phonics hint speech to contain no raw IPA slashes');
+    assert.match(lastHint,/Starts with the letter/i);
+
     await page.locator('#edu-super-btn').tap();
     await page.locator('#edu-super-veil').waitFor({state:'visible'});
     await page.waitForTimeout(160);
@@ -378,8 +499,15 @@ async function openParentWithPin(page,pin='4826'){
     await page.waitForTimeout(160);
     await page.screenshot({path:path.join(shotsDir,'edu-super-claw-3d.png')});
 
-    // Insert 1 coin, aim at pad 0 in dino stage (x=-1.49, z=1.47), grab on 1st try (missStreak=0, Math.random=0.92!)
-    // Without Super Claw 100% lock, 30%/55% would ALWAYS slip at Math.random=0.92.
+    // Empty drop at HOME center space -> Super Claw MUST NOT be consumed!
+    await page.locator('#coin-insert').tap();
+    await page.waitForFunction(()=>document.querySelector('#coin-action')?.innerText==='已投币',null,{timeout:5000});
+    await page.locator('#grab').tap();
+    await page.waitForFunction(()=>document.querySelector('#coin-balance')?.innerText==='余 2 枚'&&!document.querySelector('#coin-insert').disabled,null,{timeout:20000});
+    assert.equal(await page.locator('#edu-super-btn').getAttribute('data-charged'),'true','Empty drop must NOT consume Super Claw');
+    assert.equal(await page.locator('#grab').evaluate(el=>el.classList.contains('is-super-claw')),true);
+
+    // Insert 2nd coin, aim at pad 0 in dino stage (x=-1.49, z=1.47), grab -> 100% Super Claw catches & consumes!
     await page.locator('#coin-insert').tap();
     await page.waitForFunction(()=>document.querySelector('#coin-action')?.innerText==='已投币',null,{timeout:5000});
     for(const [key,units] of [['ArrowLeft',.71],['ArrowDown',1.85]]){
@@ -388,13 +516,25 @@ async function openParentWithPin(page,pin='4826'){
     await page.locator('#grab').tap();
     await page.locator('#edu-card-veil').waitFor({state:'visible',timeout:25000});
     assert.equal(await page.locator('#progress').innerText(),'1');
-    // Close catch card & verify Super Claw was automatically consumed!
+    // Close catch card & verify Super Claw was automatically consumed AFTER actual catch!
     await page.keyboard.press('Escape');
     await page.locator('#edu-card-veil').waitFor({state:'hidden'});
     await page.waitForFunction(()=>document.querySelector('#edu-super-btn')?.dataset.charged==='false',null,{timeout:10000});
     assert.equal(await page.locator('#grab').evaluate(el=>el.classList.contains('is-super-claw')),false);
-    // Balance went from 3 -> 2 coins
-    assert.equal(await page.locator('#coin-balance').innerText(),'余 2 枚');
+    // Balance went from 3 -> 2 (empty drop) -> 1 (catch)
+    assert.equal(await page.locator('#coin-balance').innerText(),'余 1 枚');
+
+    // 7b) Verify in-stage parentSave mode switch immediately refreshes current stage prompt!
+    await page.evaluate(()=>{
+      document.querySelector('.edu-mode-pill[data-edu-mode="math-l1"]')?.click();
+      document.getElementById('parent-save')?.click();
+    });
+    await page.waitForFunction(()=>document.querySelector('#edu-prompt')?.dataset.eduMode==='math-l1',null,{timeout:5000});
+    assert.equal(await page.locator('#edu-prompt-dots').isVisible(),true);
+    // Replay in math-l1 replays math mission (not 'Find the ...')
+    await page.locator('#edu-replay').tap();
+    const mathReplay=await page.evaluate(()=>window.__spoken[window.__spoken.length-1]?.text||'');
+    assert.match(mathReplay,/Catch the /,'Expected math-l1 replay to speak math mission instead of Find the');
 
     await page.locator('#menu-button').tap();
     await page.locator('#stages').waitFor({state:'visible'});

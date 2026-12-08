@@ -576,7 +576,7 @@ function run(){
       const startOpen=arm.open;
       await animate(.22,t=>{arm.open=mix(startOpen,IDLE_OPEN,t);});
     }
-    sound.effect('home');edu.consumeSuperClaw();return earnedMedal;
+    sound.effect('home');if(hit&&hit.hold)edu.consumeSuperClaw();return earnedMedal;
   }
   function supply(b){
     const toys=[];

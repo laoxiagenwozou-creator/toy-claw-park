@@ -16,26 +16,49 @@ const SIZE_BY_CATEGORY={
   toy:'little',
 };
 const PHONICS_DIGRAPHS={
-  ch:{letters:'Ch',phoneme:'/tʃ/'},
-  sh:{letters:'Sh',phoneme:'/ʃ/'},
-  th:{letters:'Th',phoneme:'/θ/'},
-  ph:{letters:'Ph',phoneme:'/f/'},
-  wh:{letters:'Wh',phoneme:'/w/'},
-  tr:{letters:'Tr',phoneme:'/tr/'},
-  cr:{letters:'Cr',phoneme:'/kr/'},
-  dr:{letters:'Dr',phoneme:'/dr/'},
-  fr:{letters:'Fr',phoneme:'/fr/'},
-  gr:{letters:'Gr',phoneme:'/gr/'},
-  pl:{letters:'Pl',phoneme:'/pl/'},
-  sk:{letters:'Sk',phoneme:'/sk/'},
-  sl:{letters:'Sl',phoneme:'/sl/'},
-  sp:{letters:'Sp',phoneme:'/sp/'},
-  st:{letters:'St',phoneme:'/st/'},
+  ch:{letters:'Ch',phoneme:'/tʃ/',example:'cheese'},
+  sh:{letters:'Sh',phoneme:'/ʃ/',example:'sheep'},
+  th:{letters:'Th',phoneme:'/θ/',example:'thumb'},
+  ph:{letters:'Ph',phoneme:'/f/',example:'phone'},
+  wh:{letters:'Wh',phoneme:'/w/',example:'whale'},
+  tr:{letters:'Tr',phoneme:'/tr/',example:'train'},
+  cr:{letters:'Cr',phoneme:'/kr/',example:'crab'},
+  dr:{letters:'Dr',phoneme:'/dr/',example:'drum'},
+  fr:{letters:'Fr',phoneme:'/fr/',example:'frog'},
+  gr:{letters:'Gr',phoneme:'/gr/',example:'grape'},
+  pl:{letters:'Pl',phoneme:'/pl/',example:'plane'},
+  sk:{letters:'Sk',phoneme:'/sk/',example:'sky'},
+  sl:{letters:'Sl',phoneme:'/sl/',example:'slide'},
+  sp:{letters:'Sp',phoneme:'/sp/',example:'spoon'},
+  st:{letters:'St',phoneme:'/st/',example:'star'},
 };
 const PHONICS_SINGLE={
-  a:'/æ/',b:'/b/',c:'/k/',d:'/d/',e:'/e/',f:'/f/',g:'/g/',h:'/h/',i:'/ɪ/',
-  j:'/dʒ/',k:'/k/',l:'/l/',m:'/m/',n:'/n/',o:'/ɒ/',p:'/p/',q:'/kw/',r:'/r/',
-  s:'/s/',t:'/t/',u:'/ʌ/',v:'/v/',w:'/w/',x:'/ks/',y:'/j/',z:'/z/',
+  a:{phoneme:'/æ/',example:'apple'},
+  b:{phoneme:'/b/',example:'ball'},
+  c:{phoneme:'/k/',example:'cat'},
+  d:{phoneme:'/d/',example:'dog'},
+  e:{phoneme:'/e/',example:'egg'},
+  f:{phoneme:'/f/',example:'fish'},
+  g:{phoneme:'/g/',example:'goat'},
+  h:{phoneme:'/h/',example:'hat'},
+  i:{phoneme:'/ɪ/',example:'igloo'},
+  j:{phoneme:'/dʒ/',example:'jump'},
+  k:{phoneme:'/k/',example:'kite'},
+  l:{phoneme:'/l/',example:'lion'},
+  m:{phoneme:'/m/',example:'moon'},
+  n:{phoneme:'/n/',example:'nest'},
+  o:{phoneme:'/ɒ/',example:'octopus'},
+  p:{phoneme:'/p/',example:'pig'},
+  q:{phoneme:'/kw/',example:'queen'},
+  r:{phoneme:'/r/',example:'rabbit'},
+  s:{phoneme:'/s/',example:'sun'},
+  t:{phoneme:'/t/',example:'tiger'},
+  u:{phoneme:'/ʌ/',example:'umbrella'},
+  v:{phoneme:'/v/',example:'van'},
+  w:{phoneme:'/w/',example:'water'},
+  x:{phoneme:'/ks/',example:'box'},
+  y:{phoneme:'/j/',example:'yellow'},
+  z:{phoneme:'/z/',example:'zebra'},
 };
 
 const NUMBER_WORDS=['zero','one','two','three','four','five','six','seven','eight','nine','ten'];
@@ -49,13 +72,14 @@ export function extractPhonics(word){
   const firstWord=clean.split(/\s+/)[0]||'toy';
   const two=firstWord.slice(0,2);
   if(PHONICS_DIGRAPHS[two]){
-    const {letters,phoneme}=PHONICS_DIGRAPHS[two];
-    return {letters,phoneme,cue:`${letters} says ${phoneme}`,word:firstWord};
+    const {letters,phoneme,example}=PHONICS_DIGRAPHS[two];
+    const spelled=letters.toUpperCase().split('').join(' ');
+    return {letters,phoneme,example,spokenCue:`Starts with the letters ${spelled}, like ${example}`,cue:`${letters} · ${example}`,word:firstWord};
   }
   const one=firstWord.slice(0,1)||'t';
   const letters=one.toUpperCase();
-  const phoneme=PHONICS_SINGLE[one]||`/${one}/`;
-  return {letters,phoneme,cue:`${letters} says ${phoneme}`,word:firstWord};
+  const info=PHONICS_SINGLE[one]||{phoneme:`/${one}/`,example:'toy'};
+  return {letters,phoneme:info.phoneme,example:info.example,spokenCue:`Starts with the letter ${letters}, like ${info.example}`,cue:`${letters} · ${info.example}`,word:firstWord};
 }
 
 // Build dual-attribute L2 English instruction: e.g. "big red fire truck" or "cute blue penguin".
@@ -80,7 +104,7 @@ export function buildL2Instruction(meta){
     display:phrase.replace(/\b[a-z]/g,ch=>ch.toUpperCase()),
     phonics,
     spoken:`Find the ${phrase}!`,
-    hintSpoken:`Starts with ${phonics.letters}, ${phonics.phoneme}! Find the ${phrase}!`,
+    hintSpoken:`${phonics.spokenCue}! Find the ${phrase}!`,
   };
 }
 
