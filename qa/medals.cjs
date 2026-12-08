@@ -58,6 +58,27 @@ const {gameHtml,qaDir}=require('./paths.cjs'),seed=require('./medal-fixture.json
     assert.equal(new Set(rows.map(r=>r[1])).size,52);assert.equal(new Set(rows.map(r=>r[2])).size,52);
     assert.match(await one('#wall-summary').innerText(),/52 \/ 52 款.*共 52 枚/);
     await page.setViewportSize({width:1100,height:690});await shot('all-designs');
+    // Verify filter pills and one-click collect-all across multiple stages inside Achievement Wall.
+    await tap('.wall-filter[data-filter=earned]');assert.equal(await one('.medal-slot').count(),52);
+    await tap('.wall-filter[data-filter=locked]');assert.equal(await one('.medal-slot').count(),0);
+    await tap('.wall-filter[data-filter=all]');assert.equal(await one('.medal-slot').count(),52);
+    await tap('#wall-close');
+    await page.evaluate(()=>{
+      const data=JSON.parse(localStorage.getItem('toy-park-v2'));
+      data.town.shelf={...(data.town.shelf||{owned:{},order:[],request:'available'}),pending:{fire:2,racer:1}};
+      data.snow.shelf={...(data.snow.shelf||{owned:{},order:[],request:'available'}),pending:{snowPenguin:1}};
+      localStorage.setItem('toy-park-v2',JSON.stringify(data));
+    });
+    await page.reload();
+    await tap('#wall-open');
+    await one('#wall-collect-all').waitFor({state:'visible'});
+    await tap('#wall-collect-all');
+    await one('#wall-collect-all').waitFor({state:'hidden'});
+    const afterCollect=JSON.parse(await stored());
+    assert.deepEqual(afterCollect.town.shelf.pending,{});
+    assert.deepEqual(afterCollect.snow.shelf.pending,{});
+    assert.ok(afterCollect.town.shelf.owned.fire>=2&&afterCollect.town.shelf.owned.racer>=1&&afterCollect.snow.shelf.owned.snowPenguin>=1);
+    await tap('#wall-close');
     assert.deepEqual(errors,[]);assert.deepEqual(remote,[]);
     fs.writeFileSync(path.join(qaDir,'medal-tests.json'),JSON.stringify({designs:rows,initial:'0/12',history:'5 designs, 6 medals',
       first:'6 designs, 7 medals',repeat:'snow ×2',reload:true,keyboard:true,reducedMotion:true,offline:true,errors},null,2));

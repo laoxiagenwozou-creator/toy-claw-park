@@ -3,8 +3,8 @@ import docks from './assets/delivery-docks.webp';
 import {POOLS,PRIZES} from './library.js';
 import {THEMES} from './themes.js';
 import {REQUESTS} from './requests.js';
-import {takeToy,moveToy,acceptRequest} from './keepsakes.js';
-import {changeBoard,syncShelves} from './stock.js';
+import {takeToy,takeAllStagePending,moveToy,acceptRequest} from './keepsakes.js';
+import {changeBoard,changeAllBoards,syncShelves} from './stock.js';
 import {createToyView,playLabel} from './toy-view.js';
 import {dockSpriteUrl,toyPortraitUrl} from './scene-art.js';
 
@@ -173,6 +173,12 @@ export function createPlayroom(boards,sound,gameStage,available,stopMovement){
     const base=document.createElement('div');base.className='bookcase-base';base.setAttribute('aria-hidden','true');
     rack.append(base);
 
+    const totalPendingAll=Object.values(boards).reduce((n,b)=>n+count(b.shelf.pending),0);
+    const collectAllBtn=$('collect-all');
+    if(collectAllBtn){
+      collectAllBtn.hidden=!totalPendingAll;
+      collectAllBtn.textContent=`✦ 一键收入墙里（${totalPendingAll} 件）`;
+    }
     $('waiting-tray').hidden=!totalPending;
     $('empty-shelf').hidden=!!(totalPending||totalOwned);
     rack.hidden=false;
@@ -206,6 +212,12 @@ export function createPlayroom(boards,sound,gameStage,available,stopMovement){
     const s=sel(),delivery=pending&&s.request==='delivery'&&kind===recipe().kind;
     $('room-title').textContent=PRIZES[kind].name;$('play-toy').textContent=playLabel(kind);
     $('place-toy').hidden=!pending;$('place-toy').textContent=delivery?recipe().verb:stage==='town'?'停进车库':'摆上玩具架';
+    const totalPendingAll=Object.values(boards).reduce((n,b)=>n+count(b.shelf.pending),0);
+    const placeAllBtn=$('place-all-toys');
+    if(placeAllBtn){
+      placeAllBtn.hidden=!pending||totalPendingAll<1;
+      placeAllBtn.textContent=totalPendingAll>1?`✦ 一键收入全部（${totalPendingAll}）`:'✦ 一键收入墙里';
+    }
     $('carry-toy').hidden=!pending;
     $('toy-stage').dataset.place=delivery?'request':stage;
     $('toy-stage').dataset.theme=stage;$('toy-stage').dataset.parking=pending?'yes':'no';$('park-target').hidden=!pending;
@@ -250,6 +262,32 @@ export function createPlayroom(boards,sound,gameStage,available,stopMovement){
     if(sel().request==='delivery'){inspect(recipe().kind,true);return;}
     write(b=>acceptRequest(b,stage),()=>requestCard());
   };
+  async function collectAllPending(){
+    if(writing)return 0;
+    writing=true;
+    let moved=0;
+    try{
+      moved=await changeAllBoards(boards,all=>{
+        let sum=0;
+        for(const [sid,b] of Object.entries(all))sum+=takeAllStagePending(b,sid);
+        return sum;
+      });
+      sync();
+      if(moved>0){
+        sound.effect('prize');
+        screen('shelf');
+        notice(`太棒啦！已一键收入 ${moved} 件玩具到收藏墙！`);
+      }
+    }catch{
+      notice('这次没有存好，请再点一次。');
+    }finally{
+      writing=false;
+      endDrag();
+    }
+    return moved;
+  }
+  $('collect-all')?.addEventListener('click',collectAllPending);
+  $('place-all-toys')?.addEventListener('click',collectAllPending);
   $('place-toy').onclick=()=>{
     if(!pending)return;
     const delivery=sel().request==='delivery'&&kind===recipe().kind;

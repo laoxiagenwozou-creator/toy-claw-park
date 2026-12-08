@@ -214,6 +214,7 @@ button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid 
 .sound-settings{width:min(90vw,360px);}.sound-settings .limit-row+.limit-row{border-top:1px solid #d8d9bf;margin-top:5px;padding-top:5px;}
 .parent-heading #sound-close{font-size:24px;line-height:1;min-width:44px;padding:5px;background:transparent;}
 #recover-options{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
-#recover-options button,#renew-recovery{min-height:34px;font-size:12px;padding:5px 9px;color:#326365}
+#recover-options button,#renew-recovery,#reset-history{min-height:34px;font-size:12px;padding:5px 9px;color:#326365}
+#reset-history{margin-left:8px;color:#a43b2c;background:#fff0ec;border:1px solid #e4aaa0}
 #recover-code{display:block;width:100%;font:inherit;min-height:42px;border:1px solid var(--line);border-radius:8px;margin:4px 0 10px}
 #recovery-note{overflow-wrap:anywhere;color:#345949;background:#f2ebd5;padding:9px;border-radius:8px;font-size:13px}

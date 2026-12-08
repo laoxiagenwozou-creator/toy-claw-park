@@ -29,6 +29,19 @@ export function takeToy(board,stage,kind){
   if((shelf.request==='accepted'||shelf.request==='delivery')&&kind===REQUESTS[stage].kind)shelf.request='complete';
   return true;
 }
+export function takeAllStagePending(board,stage){
+  const shelf=board.shelf;
+  let moved=0;
+  for(const [kind,qty] of Object.entries(shelf.pending)){
+    if(!Number.isSafeInteger(qty)||qty<=0)continue;
+    if(!shelf.owned[kind])shelf.order.push(kind);
+    shelf.owned[kind]=(shelf.owned[kind]||0)+qty;
+    delete shelf.pending[kind];
+    moved+=qty;
+    if((shelf.request==='accepted'||shelf.request==='delivery')&&kind===REQUESTS[stage]?.kind)shelf.request='complete';
+  }
+  return moved;
+}
 export function acceptRequest(board,stage){
   const shelf=board.shelf;
   if(shelf.request!=='available')return false;

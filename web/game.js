@@ -134,7 +134,7 @@ function run(){
     menuConfirm:confirmUI,
   });
   room=createPlayroom(boards,sound,()=>stage,()=>!busy&&(mode==='play'||mode==='won')&&!edu.isCardOpen(),()=>{controls.releaseMovement();stopCarriage();});
-  const medals=createMedalWall(boards,enter,controls,()=>{if(mode==='menu')controls.stopMenuTracking();});
+  const medals=createMedalWall(boards,enter,controls,()=>{if(mode==='menu')controls.stopMenuTracking();},sound,()=>{room?.sync();menuCounts();});
   function showGuideSetting(){
     $('guide').setAttribute('aria-checked',String(arm.showGuide));
     $('guide-state').textContent=arm.showGuide?'开':'关';
@@ -665,6 +665,25 @@ function run(){
     }catch{busy=false;garage.sync(board);say('没有开启新一轮','请再试一次');refresh();return;}
     busy=false;enter(stage);
   }
+  const resetHistoryBtn=$('reset-history');
+  let resetHistoryArmed=false,resetHistoryTimer=0;
+  resetHistoryBtn?.addEventListener('click',()=>{
+    if(!resetHistoryArmed){
+      resetHistoryArmed=true;
+      resetHistoryBtn.textContent='再点一次确认清空';
+      clearTimeout(resetHistoryTimer);
+      resetHistoryTimer=setTimeout(()=>{resetHistoryArmed=false;resetHistoryBtn.textContent='清空游玩历史记录';},4000);
+      return;
+    }
+    resetHistoryArmed=false;clearTimeout(resetHistoryTimer);
+    try{
+      localStorage.removeItem('toy-park-v2');
+      localStorage.removeItem('adventure-bay-pup-claw-v1');
+      localStorage.removeItem('toy-park-edu-v1');
+    }catch{/* ignore */}
+    location.reload();
+  });
+  $('parent-open')?.addEventListener('click',()=>{resetHistoryArmed=false;clearTimeout(resetHistoryTimer);if(resetHistoryBtn)resetHistoryBtn.textContent='清空游玩历史记录';});
   $('menu-button').addEventListener('click',menu);$('win-menu').addEventListener('click',menu);
   $('again').addEventListener('click',playAgain);
   $('next-stage').addEventListener('click',()=>{const ids=Object.keys(THEMES);enter(ids[(ids.indexOf(stage)+1)%ids.length]);});

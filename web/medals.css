@@ -55,9 +55,23 @@ button.award-primary{background:var(--gold);border-color:#ffe6ae;color:#2b3c3f}
 @keyframes hang-medal{from{opacity:0;transform:translateY(12px) rotate(-4deg)}to{opacity:1;transform:none}}
 #medal-wall{flex-direction:column;width:min(94vw,1080px);height:min(92dvh,850px);max-width:100vw;max-height:100dvh;border-radius:23px;padding:0;overflow:hidden}
 #medal-wall[open]{display:flex}#medal-wall::backdrop{background:#10212bcc}
-.gallery-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:clamp(9px,2dvh,21px) clamp(18px,3vw,42px);border-bottom:1px solid #8ea9a249;background:linear-gradient(90deg,#34545744,#182e3a)}
-.gallery-heading h2{font-family:Georgia,'Microsoft YaHei',system-ui,sans-serif;font-size:clamp(22px,4.4dvh,40px);line-height:1.16;letter-spacing:.06em;margin:0;color:var(--paper)}
-.gallery-heading p{color:#b9d1cb;margin:4px 0 0;font-size:clamp(12px,1.9dvh,16px);font-weight:600}
+.gallery-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:clamp(9px,1.8dvh,18px) clamp(18px,3vw,38px);border-bottom:1px solid #8ea9a249;background:linear-gradient(90deg,#34545744,#182e3a)}
+.gallery-title-group{min-width:0;display:grid;gap:4px;flex:1}
+.gallery-stats{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.gallery-heading h2{font-family:Georgia,'Microsoft YaHei',system-ui,sans-serif;font-size:clamp(20px,4dvh,36px);line-height:1.14;letter-spacing:.06em;margin:0;color:var(--paper)}
+.gallery-heading p{color:#b9d1cb;margin:0;font-size:clamp(12px,1.85dvh,15px);font-weight:650}
+.wall-toy-summary{padding:2px 9px;border-radius:999px;background:#ffffff16;border:1px solid #9dc4bf40;color:#f4d79d;font-size:clamp(11px,1.65dvh,13px);font-weight:750}
+.wall-progress-track{height:6px;width:min(340px,100%);border-radius:999px;background:#ffffff1a;overflow:hidden}
+.wall-progress-track i{display:block;height:100%;width:0;background:linear-gradient(90deg,#64c7b5,#f4d79d);transition:width .35s ease}
+.gallery-head-actions{display:flex;align-items:center;gap:8px;flex:none}
+.wall-collect-btn{min-height:38px;padding:6px 14px;border:1.5px solid #ffebb3;border-radius:999px;background:linear-gradient(#ffe384,#e6a32a);color:#3a2204;font-size:clamp(12px,1.85dvh,15px);font-weight:900;box-shadow:0 2px 0 #9b640f,0 4px 12px #05111b55;white-space:nowrap}
+.wall-collect-btn:active:enabled{transform:translateY(1px)}
+.wall-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:7px clamp(18px,3vw,38px);background:#122936b8;border-bottom:1px solid #8ea9a226}
+.wall-filters{display:flex;gap:6px;flex-wrap:wrap}
+.wall-filter{min-height:32px;padding:4px 12px;border:1px solid #6e8d8c;border-radius:999px;background:#1d3642;color:#cfe2de;font-size:13px;font-weight:750}
+.wall-filter[aria-pressed=true]{background:#f4d79d;border-color:#ffefc2;color:#22343d;font-weight:850}
+.wall-toast{margin:0;color:#ffe6a3;font-size:13px;font-weight:800}
+.wall-empty-filter{grid-column:1 / -1;text-align:center;padding:34px 16px;color:#b8ccc9;font-size:15px;font-weight:700}
 .gallery-close{min-width:42px;line-height:1;font-size:24px;background:#1f3540;border-radius:50%;padding:0}
 #wall-display{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#697f7b transparent;padding:0 clamp(10px,2.3vw,30px) 12px}
 #wall-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:linear-gradient(90deg,transparent,#32474a44,transparent)}
@@ -72,11 +86,26 @@ button.award-primary{background:var(--gold);border-color:#ffe6ae;color:#2b3c3f}
 .slot-no{position:absolute;left:10%;bottom:5%;font-size:clamp(10px,2dvh,17px);font-style:italic;color:#b2bbb3}
 .slot-seal{position:absolute;width:17%;aspect-ratio:1;right:6%;top:5%;font-size:9px;filter:grayscale(1);opacity:.3}
 .earned .small-medal{border:1px solid #d8e7cd;background:linear-gradient(126deg,transparent 25%,#a1c8d359 37%,#a6eac332 42%,transparent 54%),linear-gradient(150deg,var(--ink),#0c1d2c);box-shadow:0 2px 0 #7a8d8e,0 4px 10px #00111f73}
+.has-progress .small-medal{border-color:#d8bc7e88}
 .earned .slot-hero{filter:drop-shadow(0 2px 3px #081621);opacity:1}.earned .slot-orbit,.earned .slot-seal{opacity:1;filter:none}
 .earned .slot-no{color:#f2e6c8}
 .slot-title{font-weight:780;font-size:clamp(13px,2.05dvh,19px);line-height:1.22}.earned .slot-title{color:#f1f4e6}
 .slot-state{font-size:clamp(11px,1.6dvh,14px);line-height:1.15;color:#a2b3b1}.earned .slot-state{color:#ddcda8}
+.slot-progress{display:flex;gap:3px;margin-top:3px}
+.slot-progress span{width:7px;height:4px;border-radius:4px;background:#ffffff24}
+.slot-progress .on{background:#f4d79d;box-shadow:0 0 4px #f4d79d88}
+.slot-toys{font-size:10.5px;color:#8fa8a6;font-weight:700}.earned .slot-toys{color:#b8d4cf}
 .slot-count{position:absolute;right:4%;bottom:5%;border-radius:9px;background:#f4d79d;color:#293441;padding:1px 4px;font-weight:800;font-size:12px}
+.slot-pending{position:absolute;left:4%;top:4%;border-radius:9px;background:#d9604d;color:#fff9eb;padding:1px 5px;font-weight:850;font-size:10px}
+.wall-stage-toys{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.wall-toy-pill{position:relative;display:grid;justify-items:center;gap:2px;width:62px;padding:5px 4px 4px;border-radius:11px;background:#ffffff0d;border:1px solid #8ea9a233;opacity:.52}
+.wall-toy-pill.is-owned{opacity:1;background:#ffffff1c;border-color:#f4d79d80}
+.wall-toy-pill.is-waiting{opacity:.85;border-style:dashed;border-color:#e69b29}
+.wall-toy-pill .portrait{width:42px;height:42px;filter:grayscale(1) brightness(.75)}
+.wall-toy-pill.is-owned .portrait{filter:drop-shadow(0 3px 3px #05111b88)}
+.wall-toy-name{font-size:10px;line-height:1.15;color:#dbeae6;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wall-toy-pill small{position:absolute;top:2px;right:2px;padding:0 4px;border-radius:8px;background:#f4d79d;color:#22343d;font-size:10px;font-weight:850}
+.wall-toy-pill small.wait{background:#d9604d;color:#fff}
 #wall-detail{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(14px,4vw,60px);padding:10px clamp(21px,7vw,100px);overflow:auto}
 .award-actions #win-menu{background:transparent;border-color:transparent}
 @media(min-height:471px){#wall-grid{grid-auto-rows:auto}.small-medal{width:clamp(54px,min(10.3vw,13.5dvh),108px)}.medal-slot{justify-content:center;padding-block:10px 15px}}

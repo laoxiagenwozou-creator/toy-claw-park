@@ -40,6 +40,21 @@ export function changeBoard(boards,id,change){
   };
   return navigator.locks?navigator.locks.request(KEY,commit):Promise.resolve().then(commit);
 }
+export function changeAllBoards(boards,change){
+  const commit=()=>{
+    const disk=read(KEY)||{},nextAll={};
+    for(const [id,pool] of Object.entries(POOLS)){
+      nextAll[id]=recover(disk[id]||boards[id],pool,id);
+    }
+    const result=change(nextAll);
+    if(result!==false&&result!==0){
+      localStorage.setItem(KEY,JSON.stringify(nextAll));
+      for(const [id,next] of Object.entries(nextAll))Object.assign(boards[id],next);
+    }
+    return result;
+  };
+  return navigator.locks?navigator.locks.request(KEY,commit):Promise.resolve().then(commit);
+}
 export function syncBoards(boards){
   const disk=read(KEY)||{};
   for(const [id,board] of Object.entries(boards))if(disk[id])Object.assign(board,recover(disk[id],POOLS[id],id));

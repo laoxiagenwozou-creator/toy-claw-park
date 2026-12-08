@@ -91,10 +91,28 @@
       <div class="award-actions"><button id="next-stage" class="award-primary">去下一关</button><button id="win-wall" aria-haspopup="dialog">看成就墙</button><button type="button" id="win-camera" class="medal-cam-btn" aria-pressed="false" hidden>◎ 裸眼 3D</button><button id="win-collect" hidden>打开取物口</button><button id="again">再玩一次</button><button id="win-menu">选关</button></div></div></div>
   </section>
   <dialog id="medal-wall" aria-labelledby="wall-title">
-    <header class="gallery-heading"><div><h2 id="wall-title">我的成就墙</h2><p id="wall-summary"></p></div>
-      <button type="button" class="gallery-close" id="wall-close" aria-label="关闭成就墙">×</button></header>
+    <header class="gallery-heading">
+      <div class="gallery-title-group">
+        <h2 id="wall-title">我的成就墙</h2>
+        <div class="gallery-stats"><p id="wall-summary"></p><span id="wall-toy-summary" class="wall-toy-summary"></span></div>
+        <div class="wall-progress-track" aria-hidden="true"><i id="wall-progress-fill"></i></div>
+      </div>
+      <div class="gallery-head-actions">
+        <button type="button" id="wall-collect-all" class="wall-collect-btn" hidden>✦ 一键收入墙里</button>
+        <button type="button" class="gallery-close" id="wall-close" aria-label="关闭成就墙">×</button>
+      </div>
+    </header>
+    <div id="wall-toolbar" class="wall-toolbar">
+      <div class="wall-filters" role="group" aria-label="筛选成就">
+        <button type="button" class="wall-filter" data-filter="all" aria-pressed="true">全部</button>
+        <button type="button" class="wall-filter" data-filter="earned" aria-pressed="false">已点亮</button>
+        <button type="button" class="wall-filter" data-filter="locked" aria-pressed="false">待解锁</button>
+      </div>
+      <p id="wall-toast" class="wall-toast" role="status" hidden></p>
+    </div>
     <div id="wall-display"><div id="wall-grid"></div></div>
     <section id="wall-detail" hidden><div class="medal-mount" id="wall-medal"></div><div class="detail-copy"><p class="award-kicker" id="wall-edition"></p><h3 id="wall-stage"></h3><p id="wall-caption"></p>
+      <div id="wall-stage-toys" class="wall-stage-toys" aria-label="本关收藏玩具"></div>
       <button type="button" id="wall-camera" class="medal-cam-btn" aria-pressed="false" hidden>◎ 开启裸眼 3D</button><button type="button" id="wall-play" class="award-primary">去这个机台</button><button type="button" id="wall-back">返回成就墙</button></div></section>
   </dialog>
   <dialog id="playroom" aria-labelledby="room-title">
@@ -102,7 +120,7 @@
     <nav id="room-tabs" aria-label="玩具与任务"><button id="shelf-tab" type="button">玩具架</button><button id="request-tab" type="button">任务图卡</button></nav>
     <nav id="shelf-stages" aria-label="选择主题"></nav>
     <section id="room-shelf" class="room-body">
-      <div id="waiting-tray"><h3>取物口待领</h3><div id="waiting-toys" class="toy-grid"></div></div>
+      <div id="waiting-tray"><div class="waiting-head"><h3>取物口待领</h3><button type="button" id="collect-all" class="collect-all-btn">✦ 一键收入墙里</button></div><div id="waiting-toys" class="toy-grid"></div></div>
       <p id="empty-shelf">抓到玩具后，点开机台的取物口，把它们一层一层摆上你的大玩具架吧！</p>
       <div id="owned-toys" class="grand-bookcase" role="region" aria-label="多层玩具展示架"></div>
     </section>
@@ -117,7 +135,7 @@
     <section id="room-detail" class="room-body" hidden>
       <div id="toy-stage"><div id="toy-view" tabindex="0" role="button" aria-label="拖动转玩具，轻点玩一玩"></div><button type="button" id="carry-toy" hidden>拖我入库</button><button type="button" id="park-target" aria-label="摆放玩具"><span class="dock-model" aria-hidden="true"></span><b id="park-label"></b></button></div>
       <div class="toy-actions"><button type="button" id="turn-toy" aria-label="转动玩具">↻ 转一转</button><button type="button" id="play-toy"></button>
-      <button type="button" id="place-toy" class="room-primary"></button><button type="button" id="move-left">往左摆</button><button type="button" id="move-right">往右摆</button><button type="button" id="back-shelf">看玩具架</button></div>
+      <button type="button" id="place-toy" class="room-primary"></button><button type="button" id="place-all-toys" class="collect-all-btn" hidden>✦ 一键全收入</button><button type="button" id="move-left">往左摆</button><button type="button" id="move-right">往右摆</button><button type="button" id="back-shelf">看玩具架</button></div>
     </section>
     <p id="room-note" role="status" hidden></p>
   </dialog>
@@ -146,7 +164,7 @@
         <button type="button" id="chance-up" aria-label="提高五个百分点">＋</button>
       </div>
       <div class="dialog-actions"><button type="button" id="change-pin">修改 PIN</button><button type="button" id="parent-cancel">取消</button><button type="button" class="primary" id="parent-save">保存</button></div>
-      <button type="button" id="renew-recovery">更换家长恢复码</button><p id="recovery-note" role="status" hidden></p>
+      <button type="button" id="renew-recovery">更换家长恢复码</button><button type="button" id="reset-history" class="reset-history-btn">清空游玩历史记录</button><p id="recovery-note" role="status" hidden></p>
     </div>
     <p id="parent-error" role="alert" hidden></p>
   </dialog>

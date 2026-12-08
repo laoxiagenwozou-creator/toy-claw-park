@@ -1,8 +1,10 @@
 import portraits from './assets/medal-portraits.webp';
 import {MEDALS} from './medal-series.js';
-import {PRIZES} from './library.js';
+import {POOLS,PRIZES} from './library.js';
 import {THEMES} from './themes.js';
-import {syncBoards} from './stock.js';
+import {changeAllBoards,syncBoards} from './stock.js';
+import {takeAllStagePending} from './keepsakes.js';
+import {paintPortrait} from './playroom.js';
 import {medalUrl} from './scene-art.js';
 
 const $=id=>document.getElementById(id);
@@ -107,11 +109,20 @@ function makeCard(id,count){
   };
 }
 
-export function createMedalWall(boards,enter,camera={},onWallClose=()=>{}){
+export function createMedalWall(boards,enter,camera={},onWallClose=()=>{},sound=null,onCollect=()=>{}){
   const dialog=$('medal-wall'),grid=$('wall-grid'),display=$('wall-display'),detail=$('wall-detail');
-  const winCam=$('win-camera'),wallCam=$('wall-camera');
+  const winCam=$('win-camera'),wallCam=$('wall-camera'),toolbar=$('wall-toolbar'),collectBtn=$('wall-collect-all'),toast=$('wall-toast');
   for(const mount of [dialog,$('win-medal')])mount.style.setProperty('--medal-atlas','url("'+portraits+'")');
-  let selected=null,opener=null,winCard=null,wallCard=null;
+  let selected=null,opener=null,winCard=null,wallCard=null,filter='all',collecting=false,toastTimer=0;
+  const totalCatalog=Object.values(POOLS).reduce((n,p)=>n+p.length,0);
+  const pendingCount=b=>Object.values(b.shelf?.pending||{}).reduce((a,c)=>a+c,0);
+  function showToast(msg){
+    if(!toast)return;
+    clearTimeout(toastTimer);
+    toast.textContent=msg;
+    toast.hidden=!msg;
+    if(msg)toastTimer=setTimeout(()=>{toast.hidden=true;},2800);
+  }
   const hasCam=Boolean(camera.hasCamera?.());
   if(hasCam){
     winCam.hidden=false;
@@ -131,30 +142,87 @@ export function createMedalWall(boards,enter,camera={},onWallClose=()=>{}){
   }
   function summary(){
     const lit=series.filter(id=>boards[id].clears>0).length,total=series.reduce((n,id)=>n+boards[id].clears,0);
+    const ownedUnique=series.reduce((n,id)=>n+(boards[id].shelf?.order?.length||0),0);
+    const totalPending=series.reduce((n,id)=>n+pendingCount(boards[id]),0);
     $('wall-summary').textContent='已点亮 '+lit+' / '+series.length+' 款　·　共 '+total+' 枚';
+    const toySum=$('wall-toy-summary');
+    if(toySum)toySum.textContent='已收入玩具 '+ownedUnique+' / '+totalCatalog+' 款';
+    const fill=$('wall-progress-fill');
+    if(fill)fill.style.width=Math.round(lit/series.length*100)+'%';
+    if(collectBtn){
+      collectBtn.hidden=!totalPending;
+      collectBtn.disabled=collecting;
+      collectBtn.textContent=`✦ 一键收入墙里（${totalPending} 件）`;
+    }
+    if(toolbar){
+      const counts={all:series.length,earned:lit,locked:series.length-lit};
+      const labels={all:'全部',earned:'已点亮',locked:'待解锁'};
+      for(const btn of toolbar.querySelectorAll('.wall-filter')){
+        const key=btn.dataset.filter;
+        btn.setAttribute('aria-pressed',String(key===filter));
+        btn.textContent=`${labels[key]} (${counts[key]})`;
+      }
+    }
   }
   function drawGrid(){
     const fragment=document.createDocumentFragment();
-    for(const id of series){
-      const n=boards[id].clears,slot=document.createElement('button');slot.type='button';slot.className='medal-slot';slot.dataset.stage=id;
-      slot.classList.toggle('earned',n>0);tint(slot,id);
-      slot.setAttribute('aria-label',THEMES[id].name+'，'+toyName(id)+'，'+(n?'已获得 '+n+' 枚':'待点亮'));
+    const visibleIds=series.filter(id=>{
+      const earned=boards[id].clears>0;
+      if(filter==='earned')return earned;
+      if(filter==='locked')return !earned;
+      return true;
+    });
+    if(!visibleIds.length){
+      const empty=document.createElement('p');
+      empty.className='wall-empty-filter';
+      empty.textContent=filter==='earned'?'还没有点亮纪念牌，快去机台抓满 6 件玩具吧！':'太厉害啦！所有 52 枚纪念牌都已全部点亮！';
+      fragment.append(empty);
+    }
+    for(const id of visibleIds){
+      const b=boards[id],n=b.clears,ownedN=b.shelf?.order?.length||0,poolN=POOLS[id].length,waitN=pendingCount(b);
+      const slot=document.createElement('button');slot.type='button';slot.className='medal-slot';slot.dataset.stage=id;
+      slot.classList.toggle('earned',n>0);slot.classList.toggle('has-progress',!n&&(ownedN>0||b.round>0));tint(slot,id);
+      slot.setAttribute('aria-label',THEMES[id].name+'，'+toyName(id)+'，'+(n?'已获得 '+n+' 枚':'待点亮')+'，已收藏 '+ownedN+'/'+poolN+' 款');
       const miniature=span('small-medal');miniature.setAttribute('aria-hidden','true');
       miniature.append(span('slot-orbit'),span('slot-hero'),span('slot-no',printed(id)),span('slot-seal','✦'));
       if(n>1)miniature.append(span('slot-count','×'+n));
-      slot.append(miniature,span('slot-title',THEMES[id].name),span('slot-state',n?toyName(id):'待点亮'));
+      if(waitN>0)miniature.append(span('slot-pending','+'+waitN));
+      const dots=span('slot-progress');dots.setAttribute('aria-hidden','true');
+      const litDots=n>0?6:Math.min(6,Math.max(b.round||0,ownedN));
+      for(let i=0;i<6;i++)dots.append(span(i<litDots?'on':''));
+      const sub=span('slot-toys',`已收 ${ownedN}/${poolN}`);
+      slot.append(miniature,span('slot-title',THEMES[id].name),span('slot-state',n?toyName(id):'待点亮'),dots,sub);
       slot.addEventListener('click',()=>inspect(id));fragment.append(slot);
     }
     grid.replaceChildren(fragment);summary();
   }
+  function renderStageToys(id){
+    const holder=$('wall-stage-toys');
+    if(!holder)return;
+    holder.replaceChildren();
+    const s=boards[id].shelf;
+    for(const kind of POOLS[id]){
+      const qty=(s?.owned?.[kind]||0),wait=(s?.pending?.[kind]||0);
+      const item=document.createElement('div');
+      item.className='wall-toy-pill'+(qty?' is-owned':wait?' is-waiting':'');
+      const pic=document.createElement('span');pic.className='portrait';pic.setAttribute('aria-hidden','true');
+      paintPortrait(pic,kind);
+      const name=document.createElement('span');name.className='wall-toy-name';name.textContent=PRIZES[kind].name;
+      item.append(pic,name);
+      if(qty>1){const badge=document.createElement('small');badge.textContent='×'+qty;item.append(badge);}
+      else if(!qty&&wait>0){const badge=document.createElement('small');badge.className='wait';badge.textContent='待收';item.append(badge);}
+      holder.append(item);
+    }
+  }
   function inspect(id){
-    selected=id;const count=boards[id].clears;display.hidden=true;detail.hidden=false;
+    selected=id;const count=boards[id].clears;display.hidden=true;detail.hidden=false;if(toolbar)toolbar.hidden=true;
     $('wall-title').textContent=count?'查看纪念牌':'待点亮的纪念牌';
     $('wall-edition').textContent='馆藏编号　'+printed(id);
     $('wall-stage').textContent=count?toyName(id):THEMES[id].name;
     $('wall-caption').textContent=count?THEMES[id].name+'已通关 '+count+' 次。'+(camera.isTracking?.()?'左右挪头看立体悬浮，轻点翻面。':'拖动看镭射光，轻点翻面。'):'在这一关抓满 6 件玩具，就能点亮「'+toyName(id)+'」纪念牌。';
     $('wall-play').hidden=false;
     wallCam.hidden=!hasCam||!count;
+    renderStageToys(id);
     if(count){
       wallCard=makeCard(id,count);$('wall-medal').replaceChildren(wallCard.el);
       camera.startMedalTracking?.();
@@ -167,12 +235,40 @@ export function createMedalWall(boards,enter,camera={},onWallClose=()=>{}){
   }
   function list(){
     const prior=selected;selected=null;wallCard=null;$('wall-title').textContent='我的成就墙';
-    detail.hidden=true;display.hidden=false;$('wall-medal').replaceChildren();drawGrid();
+    detail.hidden=true;display.hidden=false;if(toolbar)toolbar.hidden=false;$('wall-medal').replaceChildren();drawGrid();
     onWallClose();
     if(prior)grid.querySelector('[data-stage="'+prior+'"]')?.focus({preventScroll:true});
   }
+  async function collectAllFromWall(){
+    if(collecting)return;
+    collecting=true;summary();
+    try{
+      const moved=await changeAllBoards(boards,all=>{
+        let sum=0;
+        for(const [sid,b] of Object.entries(all))sum+=takeAllStagePending(b,sid);
+        return sum;
+      });
+      if(moved>0){
+        sound?.effect?.('prize');
+        onCollect();
+        if(selected){summary();renderStageToys(selected);}else drawGrid();
+        showToast(`✦ 已将 ${moved} 件玩具一键收入收藏墙！`);
+      }
+    }catch{
+      showToast('收取时遇到一点忙，请再点一次。');
+    }finally{
+      collecting=false;summary();
+    }
+  }
+  collectBtn?.addEventListener('click',collectAllFromWall);
+  if(toolbar){
+    for(const btn of toolbar.querySelectorAll('.wall-filter')){
+      btn.addEventListener('click',()=>{filter=btn.dataset.filter;drawGrid();});
+    }
+  }
   function open(button){
     opener=button||document.activeElement;
+    filter='all';showToast('');
     syncBoards(boards);selected=null;wallCard=null;list();dialog.showModal();display.scrollTop=0;$('wall-close').focus({preventScroll:true});
   }
   $('wall-open').onclick=()=>open($('wall-open'));$('win-wall').onclick=()=>open($('win-wall'));
