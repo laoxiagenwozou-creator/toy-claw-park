@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>宝贝游戏乐园 · Family Game Park</title>
+  <style>
+    :root {
+      --cream: #FFF8EA;
+      --ink: #4A3728;
+      --ink-soft: #7A6250;
+      --claw: #FF8566;
+      --bluey: #5B9BD5;
+      --fish: #38B2AC;
+      --digger: #F5B841;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 18% 12%, #FFFDF7 0%, #FFF4DC 52%, #FCE8C4 100%);
+      color: var(--ink);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Rounded Mplus 1c", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .hub {
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: clamp(14px, 2.4vh, 26px) clamp(18px, 3vw, 40px);
+      gap: clamp(12px, 2vh, 22px);
+    }
+    .hub-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-badge {
+      width: 52px;
+      height: 52px;
+      border-radius: 18px;
+      border: 3.5px solid var(--ink);
+      background: linear-gradient(180deg, #FFE07D 0%, #F4A261 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      box-shadow: 0 5px 0 rgba(74, 55, 40, 0.2);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 32px);
+      font-weight: 900;
+      letter-spacing: 0.5px;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: clamp(12px, 1.5vw, 15px);
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+    .offline-pill {
+      border: 3px solid var(--ink);
+      border-radius: 999px;
+      background: #E8F8E5;
+      color: #2E7D32;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 900;
+      white-space: nowrap;
+      box-shadow: 0 4px 0 rgba(74, 55, 40, 0.16);
+    }
+    .games-grid {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      grid-template-rows: repeat(2, 1fr);
+      gap: clamp(14px, 2.2vw, 24px);
+    }
+    .game-card {
+      position: relative;
+      border: 4px solid var(--ink);
+      border-radius: 30px;
+      background: linear-gradient(135deg, #FFFDF7 0%, var(--card-tint, #FFF8EA) 100%);
+      padding: clamp(14px, 2.2vw, 26px);
+      display: flex;
+      align-items: center;
+      gap: clamp(14px, 2vw, 24px);
+      text-align: left;
+      cursor: pointer;
+      box-shadow: 0 10px 0 rgba(74, 55, 40, 0.22);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+      overflow: hidden;
+    }
+    .game-card:active {
+      transform: translateY(5px) scale(0.985);
+      box-shadow: 0 4px 0 rgba(74, 55, 40, 0.22);
+    }
+    .game-card::after {
+      content: "";
+      position: absolute;
+      right: -28px;
+      bottom: -28px;
+      width: 130px;
+      height: 130px;
+      border-radius: 50%;
+      background: var(--card-accent, #F4A261);
+      opacity: 0.16;
+      pointer-events: none;
+    }
+    .card-icon {
+      width: clamp(82px, 12vw, 132px);
+      height: clamp(82px, 12vw, 132px);
+      border-radius: 26px;
+      border: 3.5px solid var(--ink);
+      background: var(--card-accent, #5B9BD5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 6px 0 rgba(74, 55, 40, 0.2);
+      animation: cardFloat 3.4s ease-in-out infinite;
+    }
+    .game-card:nth-child(2) .card-icon { animation-delay: 0.4s; }
+    .game-card:nth-child(3) .card-icon { animation-delay: 0.8s; }
+    .game-card:nth-child(4) .card-icon { animation-delay: 1.2s; }
+    .card-icon svg {
+      width: 78%;
+      height: 78%;
+      display: block;
+    }
+    .card-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 2;
+    }
+    .card-tag {
+      display: inline-block;
+      align-self: flex-start;
+      background: var(--card-accent, #5B9BD5);
+      color: #FFF;
+      border: 2.5px solid var(--ink);
+      border-radius: 999px;
+      padding: 2px 11px;
+      font-size: 12px;
+      font-weight: 900;
+    }
+    .card-title {
+      margin: 0;
+      font-size: clamp(20px, 2.7vw, 30px);
+      font-weight: 900;
+      color: var(--ink);
+      line-height: 1.15;
+    }
+    .card-desc {
+      margin: 0;
+      font-size: clamp(13px, 1.45vw, 16px);
+      font-weight: 700;
+      color: var(--ink-soft);
+      line-height: 1.35;
+    }
+    .play-cta {
+      margin-top: 4px;
+      align-self: flex-start;
+      background: #FFFDF7;
+      border: 3px solid var(--ink);
+      border-radius: 999px;
+      padding: 5px 16px;
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--ink);
+      box-shadow: 0 3px 0 rgba(74, 55, 40, 0.16);
+    }
+    @keyframes cardFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+    }
+    @media (max-width: 700px) {
+      .games-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: repeat(4, 1fr);
+      }
+      .offline-pill { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="hub">
+    <header class="hub-header">
+      <div class="brand">
+        <div class="brand-badge">🎪</div>
+        <div>
+          <h1>宝贝游戏乐园</h1>
+          <p>点一个喜欢的卡通图标，立刻开始玩！</p>
+        </div>
+      </div>
+      <div class="offline-pill">4 合 1 离线合集 · 随时切换</div>
+    </header>
+
+    <main class="games-grid">
+      <!-- 1. Toy Claw Park -->
+      <button class="game-card" data-game="park" style="--card-accent:#FF8566; --card-tint:#FFEBE4;" type="button">
+        <div class="card-icon">
+          <svg viewBox="0 0 80 80" aria-hidden="true">
+            <line x1="40" y1="6" x2="40" y2="26" stroke="#4A3728" stroke-width="5" stroke-linecap="round"/>
+            <rect x="30" y="22" width="20" height="12" rx="5" fill="#F7C948" stroke="#4A3728" stroke-width="3.5"/>
+            <path d="M32,34 C16,42 16,58 28,64 M48,34 C64,42 64,58 52,64" fill="none" stroke="#FFFDF7" stroke-width="5.5" stroke-linecap="round"/>
+            <path d="M32,34 C16,42 16,58 28,64 M48,34 C64,42 64,58 52,64" fill="none" stroke="#4A3728" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="40" cy="57" r="14" fill="#FFE07D" stroke="#4A3728" stroke-width="3.2"/>
+            <circle cx="35" cy="54" r="2.2" fill="#4A3728"/><circle cx="45" cy="54" r="2.2" fill="#4A3728"/>
+            <path d="M35,61 Q40,66 45,61" fill="none" stroke="#4A3728" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="card-info">
+          <span class="card-tag">72 关 · 裸眼 3D</span>
+          <h2 class="card-title">口袋抓娃乐园</h2>
+          <p class="card-desc">436 个立体 3D 玩具、迪士尼/皮克斯主题与体感魔法窗</p>
+          <span class="play-cta">开始抓娃娃 ▶</span>
+        </div>
+      </button>
+
+      <!-- 2. Bluey's Backyard Bistro -->
+      <button class="game-card" data-game="bistro" style="--card-accent:#5B9BD5; --card-tint:#E6F2FC;" type="button">
+        <div class="card-icon">
+          <svg viewBox="0 0 80 80" aria-hidden="true">
+            <path d="M22,34 C14,22 25,10 35,14 C38,6 49,6 52,14 C62,12 68,24 58,34 Z" fill="#FFFFFF" stroke="#4A3728" stroke-width="3.2" stroke-linejoin="round"/>
+            <rect x="24" y="30" width="32" height="10" rx="4" fill="#FFF8EA" stroke="#4A3728" stroke-width="3"/>
+            <ellipse cx="40" cy="58" rx="28" ry="13" fill="#F4A261" stroke="#4A3728" stroke-width="3.4"/>
+            <circle cx="30" cy="54" r="6" fill="#E84A4A" stroke="#4A3728" stroke-width="2.2"/>
+            <circle cx="42" cy="52" r="6" fill="#7BC96F" stroke="#4A3728" stroke-width="2.2"/>
+            <circle cx="52" cy="55" r="5.5" fill="#F7C948" stroke="#4A3728" stroke-width="2.2"/>
+          </svg>
+        </div>
+        <div class="card-info">
+          <span class="card-tag">16 关 · 英语点数</span>
+          <h2 class="card-title">布鲁伊的魔法餐厅</h2>
+          <p class="card-desc">4 大动画厨房、微软三声线配音、拌沙拉/颠锅动手做菜</p>
+          <span class="play-cta">去做美食 ▶</span>
+        </div>
+      </button>
+
+      <!-- 3. Pocket Fish 3D -->
+      <button class="game-card" data-game="fish" style="--card-accent:#38B2AC; --card-tint:#E1F7F5;" type="button">
+        <div class="card-icon">
+          <svg viewBox="0 0 80 80" aria-hidden="true">
+            <path d="M56,40 L72,26 L70,54 Z" fill="#F4A261" stroke="#4A3728" stroke-width="3.2" stroke-linejoin="round"/>
+            <ellipse cx="38" cy="40" rx="24" ry="17" fill="#FFE07D" stroke="#4A3728" stroke-width="3.4"/>
+            <path d="M36,24 Q42,40 36,56 M47,26 Q51,40 47,54" fill="none" stroke="#F4A261" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="24" cy="37" r="4.5" fill="#FFFFFF" stroke="#4A3728" stroke-width="2.2"/>
+            <circle cx="23" cy="37" r="2.2" fill="#4A3728"/>
+            <circle cx="13" cy="24" r="4" fill="#FFFFFF" opacity="0.85" stroke="#4A3728" stroke-width="1.8"/>
+            <circle cx="18" cy="15" r="2.8" fill="#FFFFFF" opacity="0.85" stroke="#4A3728" stroke-width="1.6"/>
+          </svg>
+        </div>
+        <div class="card-info">
+          <span class="card-tag">3D 池塘 · 休闲钓鱼</span>
+          <h2 class="card-title">水间钓记</h2>
+          <p class="card-desc">裸眼 3D 立体水下池塘、抛竿遛鱼与多彩小鱼图鉴</p>
+          <span class="play-cta">去钓鱼啦 ▶</span>
+        </div>
+      </button>
+
+      <!-- 4. Little Digger -->
+      <button class="game-card" data-game="digger" style="--card-accent:#F5B841; --card-tint:#FFF5DA;" type="button">
+        <div class="card-icon">
+          <svg viewBox="0 0 80 80" aria-hidden="true">
+            <rect x="14" y="48" width="40" height="16" rx="8" fill="#525D6B" stroke="#4A3728" stroke-width="3.2"/>
+            <circle cx="24" cy="56" r="4" fill="#FFE07D"/><circle cx="34" cy="56" r="4" fill="#FFE07D"/><circle cx="44" cy="56" r="4" fill="#FFE07D"/>
+            <rect x="18" y="28" width="28" height="22" rx="6" fill="#F7C948" stroke="#4A3728" stroke-width="3.2"/>
+            <rect x="24" y="33" width="16" height="11" rx="3" fill="#B9E3FA" stroke="#4A3728" stroke-width="2.2"/>
+            <path d="M46,38 L60,22 L68,40" fill="none" stroke="#F4A261" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M46,38 L60,22 L68,40" fill="none" stroke="#4A3728" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M62,40 L74,40 L70,54 L60,50 Z" fill="#E86F51" stroke="#4A3728" stroke-width="2.8" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="card-info">
+          <span class="card-tag">36 关 · 工程车建造</span>
+          <h2 class="card-title">小小挖掘家</h2>
+          <p class="card-desc">开着黄色大挖机挖土、造小镇与中文趣味启蒙冒险</p>
+          <span class="play-cta">开挖机咯 ▶</span>
+        </div>
+      </button>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      function playTapChime() {
+        try {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          var ctx = new Ctx();
+          var osc = ctx.createOscillator();
+          var g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(783.99, ctx.currentTime + 0.14);
+          g.gain.setValueAtTime(0.001, ctx.currentTime);
+          g.gain.linearRampToValueAtTime(0.25, ctx.currentTime + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.24);
+        } catch (_e) {}
+      }
+
+      var fallbackUrls = {
+        park: '../dist/index.html',
+        bistro: '../games/bluey-bistro/game/preview/index.html',
+        fish: '../games/pocket-fish/dist/index.html',
+        digger: '../games/little-digger/game/preview/index.html',
+      };
+
+      document.querySelectorAll('.game-card[data-game]').forEach(function (card) {
+        card.addEventListener('click', function () {
+          var game = card.getAttribute('data-game');
+          playTapChime();
+          if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.hub) {
+            window.webkit.messageHandlers.hub.postMessage({ action: 'launch', game: game });
+          } else if (fallbackUrls[game]) {
+            window.location.href = fallbackUrls[game];
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

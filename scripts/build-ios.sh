@@ -2,6 +2,8 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
+PATH="$ROOT/.toolchain/node-v24.16.0-darwin-arm64/bin:/Applications/ChatGPT.app/Contents/Resources:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH
 
 VERSION=$(node -p "require('./package.json').version")
 OUT_DIR="$ROOT/dist"

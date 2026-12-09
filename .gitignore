@@ -7,3 +7,5 @@
 xcuserdata/
 *.xcworkspace/xcuserdata/
 .DS_Store
+/games/little-digger/game/preview/
+/games/little-digger/ipad/
