@@ -2,10 +2,37 @@
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
-PATH="$ROOT/.toolchain/node-v24.16.0-darwin-arm64/bin:/Applications/ChatGPT.app/Contents/Resources:/opt/homebrew/bin:/usr/local/bin:$PATH"
+PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 export PATH
 
-VERSION=$(node -p "require('./package.json').version")
+find_node() {
+  if [ -n "${NODE_BINARY:-}" ] && [ -x "$NODE_BINARY" ]; then
+    printf '%s\n' "$NODE_BINARY"
+    return 0
+  fi
+  if command -v node >/dev/null 2>&1; then
+    command -v node
+    return 0
+  fi
+  for candidate in \
+    "$HOME/.volta/bin/node" \
+    "$HOME/.asdf/shims/node" \
+    "$HOME/.nvm/versions/node"/*/bin/node \
+    "$ROOT/.toolchain"/node*/bin/node; do
+    if [ -x "$candidate" ]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+NODE_BIN=$(find_node) || {
+  echo "ERROR: node not found. Install Node.js or set NODE_BINARY=/path/to/node" >&2
+  exit 1
+}
+
+VERSION=$("$NODE_BIN" -p "require('./package.json').version")
 OUT_DIR="$ROOT/dist"
 BUILD_DIR="$ROOT/build/iOSRelease"
 mkdir -p "$OUT_DIR"

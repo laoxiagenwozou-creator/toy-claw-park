@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>奇幻海洋大钓场 &amp; 活体水族馆 · Pocket Fish v2</title>
+  <!-- PACK:STYLE -->
+  <link rel="stylesheet" href="style.css" />
+  <!-- /PACK:STYLE -->
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Fullscreen 60fps 2D Canvas Stage -->
+    <canvas id="oceanCanvas" class="ocean-canvas" aria-label="海洋与水族馆互动画面"></canvas>
+
+    <!-- Top HUD Bar -->
+    <header class="top-hud">
+      <div class="view-switch" role="tablist" aria-label="切换模式">
+        <button id="btnViewFishing" class="switch-btn active" type="button">🎣 出海钓鱼</button>
+        <button id="btnViewAquarium" class="switch-btn" type="button">
+          🐠 我的水族馆 <span id="aquariumCountBadge" class="count-pill">0/18</span>
+        </button>
+      </div>
+
+      <nav id="zoneBar" class="zone-bar" aria-label="切换海域"></nav>
+
+      <div class="hud-right">
+        <div class="pearl-pill" aria-live="polite">
+          <span class="pearl-icon">🦪</span>
+          <span id="pearlCount">0</span>
+        </div>
+        <button id="btnAudioToggle" class="icon-btn" type="button" title="背景音乐开关" aria-label="背景音乐开关">🎵</button>
+        <button id="btnParentHold" class="icon-btn parent-btn" type="button" title="长按 1.2 秒进入家长设置" aria-label="长按进入家长设置">
+          <span class="parent-gear">⚙️</span>
+          <span id="parentHoldRing" class="hold-ring"></span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Captain Mission Banner (Fishing View) -->
+    <section id="missionBanner" class="mission-banner" hidden>
+      <button id="btnMissionReplay" class="mission-speaker" type="button" aria-label="重听英文任务">🔊</button>
+      <div class="mission-copy">
+        <div id="missionTextEn" class="mission-en">Catch a yellow fish!</div>
+        <div id="missionTextZh" class="mission-zh">找一条黄色的小鱼！</div>
+      </div>
+      <div id="missionDots" class="mission-dots"></div>
+    </section>
+
+    <!-- Fishing Idle Hint -->
+    <div id="fishingHint" class="floating-hint">
+      🌊 点一下水面任意位置，甩出钓竿！金光大黑影是超级巨鱼哦！
+    </div>
+
+    <!-- Giant Pulsing PULL! Button (Fishing Reeling Phase) -->
+    <div id="pullOverlay" class="pull-overlay" hidden>
+      <div class="pull-card">
+        <div id="pullTitle" class="pull-title">🎣 鱼咬钩啦！快狂点拉上来！</div>
+        <div class="pull-progress-track">
+          <div id="pullProgressBar" class="pull-progress-bar" style="width:0%"></div>
+        </div>
+        <button id="btnPull" class="btn-pull" type="button">
+          <span class="pull-emoji">💪</span>
+          <span class="pull-label">用力拉！PULL!</span>
+          <span id="pullTapCounter" class="pull-counter">0 / 4</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Catch Celebration Card -->
+    <div id="catchModal" class="modal-backdrop" hidden>
+      <div class="celebrate-card">
+        <div id="catchBadge" class="catch-badge">✨ 新朋友入住水族馆！</div>
+        <div id="catchArtBox" class="catch-art-box"></div>
+        <h2 id="catchNameZh" class="catch-name-zh">小丑鱼</h2>
+        <div id="catchNameEn" class="catch-name-en">Clownfish</div>
+        <p id="catchFeedback" class="catch-feedback">哇！钓到啦！</p>
+        <div id="catchPearlGain" class="catch-pearls">+4 🦪 珍珠</div>
+        <div class="catch-actions">
+          <button id="btnKeepFishing" class="primary-btn" type="button">🎣 继续钓鱼</button>
+          <button id="btnGoAquarium" class="secondary-btn" type="button">🐠 去水族馆看它</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pirate Chest Shell Lock Modal -->
+    <div id="chestModal" class="modal-backdrop" hidden>
+      <div id="chestCard" class="chest-card">
+        <div class="chest-header">🏴‍☠️ 海盗沉船大宝箱！</div>
+        <div id="chestPromptEn" class="chest-en">Count the pearls to unlock the chest!</div>
+        <div id="chestPromptZh" class="chest-zh">数一数贝壳里有几颗珍珠，点下面一样的数字！</div>
+        <div id="chestShellVisual" class="chest-shell-visual"></div>
+        <div id="chestChoices" class="chest-choices"></div>
+        <div id="chestResultBanner" class="chest-result" hidden></div>
+      </div>
+    </div>
+
+    <!-- Aquarium Empty Prompt -->
+    <div id="aquariumEmpty" class="aquarium-empty" hidden>
+      <div class="empty-card">
+        <div class="empty-icon">🐠🌊🦈</div>
+        <h3>你的巨型水族馆还是空的哦！</h3>
+        <p>快去出海钓第一条海洋好朋友，它会自动游进这里等你喂食和戳一戳！</p>
+        <button id="btnEmptyGoFish" class="primary-btn" type="button">🎣 立刻出海钓鱼</button>
+      </div>
+    </div>
+
+    <!-- Aquarium Poke / Toast Bubble -->
+    <div id="toastBanner" class="toast-banner" hidden></div>
+
+    <!-- Aquarium Bottom Interactive Dock -->
+    <footer id="aquariumDock" class="aquarium-dock" hidden>
+      <button id="btnDropFood" class="feed-btn" type="button">
+        <span class="feed-icon">🍤</span>
+        <span>撒鱼食</span>
+      </button>
+      <div id="decorList" class="decor-list" aria-label="海底装扮商店"></div>
+    </footer>
+
+    <!-- Parent Panel Modal (Long-Press 1.2s) -->
+    <div id="parentModal" class="modal-backdrop" hidden>
+      <div class="parent-card">
+        <div class="parent-head">
+          <h2>👨‍👩‍👦 家长设置与今日海洋战报</h2>
+          <button id="btnParentClose" class="close-btn" type="button" aria-label="关闭">✕</button>
+        </div>
+
+        <div class="parent-section">
+          <h3>启蒙学习档位</h3>
+          <div id="parentModeGroup" class="mode-group"></div>
+        </div>
+
+        <div class="parent-section parent-toggles">
+          <label class="toggle-row">
+            <span>🎵 背景海岛音乐</span>
+            <input id="chkBgm" type="checkbox" checked />
+          </label>
+          <label class="toggle-row">
+            <span>🗣️ 英语童声语音</span>
+            <input id="chkVoice" type="checkbox" checked />
+          </label>
+        </div>
+
+        <div class="parent-section">
+          <h3>📊 今日战报</h3>
+          <div id="parentReport" class="report-grid"></div>
+          <div id="parentWords" class="words-list"></div>
+        </div>
+
+        <div class="parent-section">
+          <h3>💾 进度备份与重置</h3>
+          <div class="parent-btn-row">
+            <button id="btnExportJson" class="mini-btn" type="button">导出存档 JSON</button>
+            <button id="btnImportJson" class="mini-btn" type="button">导入存档 JSON</button>
+            <button id="btnResetToday" class="mini-btn warn" type="button">清空今日战报</button>
+            <button id="btnResetAll" class="mini-btn danger" type="button">重置全部进度</button>
+          </div>
+          <textarea id="jsonBox" class="json-box" rows="4" placeholder="导出或粘贴 JSON 存档内容..."></textarea>
+          <div id="parentStatusMsg" class="parent-status"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PACK:SOUND_DATA -->
+  <script>window.SOUND_DATA = window.SOUND_DATA || {};</script>
+  <!-- /PACK:SOUND_DATA -->
+
+  <!-- PACK:ART_DATA -->
+  <script>window.ART_DATA = window.ART_DATA || {};</script>
+  <!-- /PACK:ART_DATA -->
+
+  <!-- PACK:SCRIPTS -->
+  <script src="catalog.js"></script>
+  <script src="profile.js"></script>
+  <script src="mission.js"></script>
+  <script src="fishing.js"></script>
+  <script src="audio.js"></script>
+  <script src="renderer.js"></script>
+  <script src="ui.js"></script>
+  <script src="game.js"></script>
+  <!-- /PACK:SCRIPTS -->
+</body>
+</html>

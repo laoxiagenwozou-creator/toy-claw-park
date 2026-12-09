@@ -8,7 +8,9 @@ const modules = process.env.TOY_CLAW_NODE_MODULES || join(project, 'node_modules
 const esbuild = createRequire(import.meta.url)(join(modules, 'esbuild'));
 const buildDir = process.env.TOY_CLAW_BUILD_DIR || resolve(project, '../../99_Temp/toy-claw-park/build');
 const assets = join(buildDir, 'assets');
-const desktop = resolve(process.argv[2] || join(buildDir, 'desktop', 'index.html'));
+const explicitTarget = process.argv[2];
+const desktop = resolve(explicitTarget || join(buildDir, 'desktop', 'index.html'));
+const distEntry = join(project, 'dist', 'index.html');
 const common = {absWorkingDir:project, entryPoints:['web/game.js'], nodePaths:[modules],
   bundle:true, write:false, format:'iife', target:'chrome105', minify:true, charset:'utf8'};
 // The iPad shell supplies locally converted Apple Lossless tracks for Web Audio.
@@ -74,7 +76,8 @@ const nativeEduCopies = eduVoiceFiles.length ? [
   save(join(assets,'edu-voices-boot.js'),"window.__EDU_VOICE_BASE__='edu-voices/';\n"),
   ...eduVoiceFiles.map(async file=>save(join(assets,'edu-voices',file),await readFile(join(eduVoiceDir,file)))),
 ] : [];
-await Promise.all([save(desktop,html), save(join(assets,'index.html'),nativeHtml), save(join(assets,'park.css'),css),
+const extraDesktopCopies = (!explicitTarget && desktop !== distEntry) ? [save(distEntry, html)] : [];
+await Promise.all([save(desktop,html), ...extraDesktopCopies, save(join(assets,'index.html'),nativeHtml), save(join(assets,'park.css'),css),
   save(join(assets,'media/park-logo.webp'),logo), save(join(assets,'media/park-favicon.png'),icon),
   ...nativeEduCopies,
   ...native.outputFiles.map(file=>save(file.path,file.contents))]);
