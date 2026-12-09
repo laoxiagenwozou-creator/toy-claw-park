@@ -1,6 +1,38 @@
 (function (root) {
   'use strict';
 
+  /**
+   * Managed announce timer helper to guarantee stale delayed voice announcements
+   * are always cancelled on level/zone switch, view switch, or reset.
+   */
+  function createAnnounceScheduler(setTimerFn, clearTimerFn) {
+    const _set = setTimerFn || setTimeout;
+    const _clear = clearTimerFn || clearTimeout;
+    let announceTimer = null;
+
+    function cancel() {
+      if (announceTimer !== null) {
+        _clear(announceTimer);
+        announceTimer = null;
+      }
+    }
+
+    function schedule(fn, delayMs) {
+      cancel();
+      announceTimer = _set(() => {
+        announceTimer = null;
+        if (typeof fn === 'function') fn();
+      }, delayMs || 450);
+      return announceTimer;
+    }
+
+    function hasPending() {
+      return announceTimer !== null;
+    }
+
+    return { schedule, cancel, hasPending };
+  }
+
   function boot() {
     if (typeof document === 'undefined') return;
 
@@ -14,15 +46,22 @@
 
     let profile = Profile.loadProfile();
     let activeView = 'fishing'; // 'fishing' | 'aquarium'
-    let activeMission = Mission.generateMission(profile.activeZone, profile.mode);
+    let activeLevel = Catalog.getLevel(profile.activeLevelId || 1);
+    let activeMission = Mission.generateMission(activeLevel.zoneId, profile.mode);
     let activeChestPuzzle = null;
+    let levelScore = 0;
+    let wrongChestAttempts = 0;
+    let levelClearedThisRun = false;
+    let pendingLevelClearInfo = null;
 
+    const announceScheduler = createAnnounceScheduler();
     const audio = Audio.createAudioEngine();
     audio.setBgmEnabled(profile.bgmEnabled);
     audio.setVoiceEnabled(profile.voiceEnabled);
 
     const fishing = Engine.createFishingSession({
-      zoneId: profile.activeZone,
+      zoneId: activeLevel.zoneId,
+      level: activeLevel,
       mission: activeMission,
     });
 
@@ -34,12 +73,13 @@
     }
 
     function refreshAllUI() {
-      ui.renderHeader(profile, activeView);
+      ui.renderHeader(profile, activeView, levelScore);
       ui.renderMission(activeMission, activeView);
       ui.renderFishingState(fishing.getSnapshot(), activeView);
     }
 
     function announceMission() {
+      announceScheduler.cancel();
       if (!activeMission) return;
       Profile.recordWordsHeard(profile, activeMission.words);
       persist();
@@ -49,19 +89,83 @@
       });
     }
 
-    function assignNextMission() {
-      activeMission = Mission.generateMission(profile.activeZone, profile.mode);
-      ui.renderMission(activeMission, activeView);
-      if (activeMission) {
-        setTimeout(() => {
+    function startLevel(levelId, shouldSpeak) {
+      announceScheduler.cancel();
+      audio.stopVoice();
+      activeLevel = Catalog.getLevel(levelId);
+      profile.activeLevelId = activeLevel.id;
+      profile.activeZone = activeLevel.zoneId;
+      persist();
+
+      levelScore = 0;
+      wrongChestAttempts = 0;
+      levelClearedThisRun = false;
+      pendingLevelClearInfo = null;
+      activeChestPuzzle = null;
+      activeView = 'fishing';
+
+      activeMission = Mission.generateMission(activeLevel.zoneId, profile.mode);
+      fishing.setLevel(activeLevel, activeMission);
+      ui.hideCatchModal();
+      ui.hideLevelClearModal();
+      ui.closeMapModal();
+      refreshAllUI();
+
+      if (activeLevel.isBoss) {
+        ui.showToast(`👑 Boss 战开启：${activeLevel.titleZh}（目标 ${activeLevel.targetScore} 分）！`, 3000);
+        if (shouldSpeak) {
+          announceScheduler.schedule(() => {
+            if (activeView === 'fishing') {
+              audio.speak({
+                text: 'Boss time! Catch the giant sea friend!',
+                clips: ['phrase_boss_time'],
+              });
+            }
+          }, 350);
+        }
+      } else if (shouldSpeak && activeMission) {
+        announceScheduler.schedule(() => {
           if (activeView === 'fishing') announceMission();
-        }, 450);
+        }, 420);
       }
+    }
+
+    function checkAndQueueLevelClear() {
+      if (levelClearedThisRun) return false;
+      const check = Mission.checkLevelProgress(activeLevel, levelScore, wrongChestAttempts);
+      if (!check.cleared) return false;
+
+      levelClearedThisRun = true;
+      const passRes = Profile.recordLevelPass(profile, activeLevel.id, levelScore, check.stars);
+      persist();
+      pendingLevelClearInfo = Object.assign({}, passRes, {
+        level: activeLevel,
+        score: levelScore,
+        stars: check.stars,
+      });
+      return true;
+    }
+
+    function presentPendingLevelClear() {
+      if (!pendingLevelClearInfo) return false;
+      const info = pendingLevelClearInfo;
+      pendingLevelClearInfo = null;
+      announceScheduler.cancel();
+      audio.playCatchFanfare(true);
+      ui.showLevelClearModal(info);
+      audio.speak({
+        text: info.isGrandFinale ? 'Hooray! You beat all levels! Ocean explorer champion!' : 'Level clear! Awesome job!',
+        clips: [info.isGrandFinale ? 'phrase_grand_champion' : 'phrase_level_clear'],
+      });
+      refreshAllUI();
+      return true;
     }
 
     const ui = UI.createUI({
       onSwitchView(view) {
         audio.unlock();
+        announceScheduler.cancel();
+        audio.stopVoice();
         activeView = view;
         if (view === 'aquarium') {
           aquarium.syncFromProfile(profile);
@@ -73,13 +177,30 @@
         refreshAllUI();
       },
 
+      onOpenMap() {
+        audio.unlock();
+        ui.openMapModal(profile);
+      },
+
+      onSelectLevel(levelId) {
+        audio.unlock();
+        const res = Profile.selectLevel(profile, levelId);
+        if (!res.ok) {
+          audio.playGentleWiggle();
+          ui.showToast('🔒 先通关前面的关卡，或者用珍珠解锁海域就能玩啦！', 2400);
+          return;
+        }
+        audio.playPearlChime();
+        startLevel(levelId, true);
+      },
+
       onSelectZone(zoneId) {
         audio.unlock();
         const zone = Catalog.getZone(zoneId);
         const res = Profile.unlockZone(profile, zoneId);
         if (!res.ok) {
           audio.playGentleWiggle();
-          ui.showToast(`🔒 还差 ${res.needed} 颗珍珠就能解锁【${zone.nameZh}】啦！`, 2400);
+          ui.showToast(`🔒 还差 ${res.needed} 颗珍珠就能提前解锁【${zone.nameZh}】啦！`, 2400);
           return;
         }
         persist();
@@ -89,10 +210,18 @@
         } else {
           audio.playPearlChime();
         }
-        activeMission = Mission.generateMission(profile.activeZone, profile.mode);
-        fishing.setZone(profile.activeZone, activeMission);
-        refreshAllUI();
-        if (activeMission) announceMission();
+        startLevel(res.levelId || profile.activeLevelId, true);
+      },
+
+      onNextLevel() {
+        audio.unlock();
+        const nextId = Math.min(Catalog.LEVELS.length, activeLevel.id + 1);
+        startLevel(nextId, true);
+      },
+
+      onReplayLevel() {
+        audio.unlock();
+        startLevel(activeLevel.id, true);
       },
 
       onToggleBgm() {
@@ -111,15 +240,12 @@
       onCanvasTap(nx, ny) {
         audio.unlock();
         if (activeView === 'fishing') {
-          if (ny < 0.28) return; // avoid accidental sky/HUD cast
+          if (ny < 0.28) return;
           const res = fishing.castTo(nx, Math.max(0.4, ny));
-          if (res.ok) {
-            audio.playCastPlop();
-          }
+          if (res.ok) audio.playCastPlop();
           return;
         }
 
-        // Aquarium interaction: try poking a creature first; if open water, drop fish food!
         const pokeRes = aquarium.pokeAt(nx, ny);
         if (pokeRes) {
           const sp = pokeRes.species;
@@ -155,7 +281,6 @@
           return;
         }
 
-        // Landed Pirate Treasure Chest!
         if (res.kind === 'chest') {
           audio.playCatchFanfare(true);
           activeChestPuzzle = Mission.generateChestPuzzle(profile.mode);
@@ -168,16 +293,19 @@
           return;
         }
 
-        // Landed Marine Creature!
         const sp = res.species;
         audio.playCatchFanfare(sp.isGiant);
         const evalRes = Mission.evaluateCatch(activeMission, sp);
+        const scoreGain = Mission.scoreCatch(evalRes.matched, profile.mode);
+        levelScore += scoreGain;
+
         let bonus = 0;
         if (evalRes.completed) {
           bonus = evalRes.rewardPearls || 0;
           Profile.recordMissionCompleted(profile, 0);
         }
         const catchRes = Profile.recordCatch(profile, sp.id, bonus);
+        checkAndQueueLevelClear();
         persist();
         aquarium.syncFromProfile(profile);
         refreshAllUI();
@@ -191,11 +319,12 @@
           species: sp,
           isNew: catchRes.isNew,
           earnedPearls: catchRes.earnedPearls,
+          scoreGain,
           feedbackZh: evalRes.textZh,
         });
 
         if (evalRes.completed) {
-          activeMission = Mission.generateMission(profile.activeZone, profile.mode);
+          activeMission = Mission.generateMission(activeLevel.zoneId, profile.mode);
           ui.renderMission(activeMission, activeView);
         }
       },
@@ -203,6 +332,7 @@
       onKeepFishing() {
         audio.unlock();
         ui.hideCatchModal();
+        if (presentPendingLevelClear()) return;
         fishing.finishCatchAndContinue(activeMission);
         refreshAllUI();
       },
@@ -212,19 +342,23 @@
         if (!activeChestPuzzle) return;
         const check = Mission.checkChestAnswer(activeChestPuzzle, choiceNum);
         if (!check.correct) {
+          wrongChestAttempts += 1;
           audio.playGentleWiggle();
           ui.wiggleChestModal();
           audio.speak({ text: 'Try again!', clips: check.voiceClips });
           return;
         }
         audio.playChestUnlock();
+        const scoreGain = Mission.scoreChestUnlock();
+        levelScore += scoreGain;
         Profile.recordChestOpened(profile, check.rewardPearls);
+        checkAndQueueLevelClear();
         persist();
         if (check.guaranteeGiant) {
           fishing.triggerGuaranteedGiant();
         }
         refreshAllUI();
-        ui.showChestUnlocked(check.rewardPearls);
+        ui.showChestUnlocked(check.rewardPearls, scoreGain);
         audio.speak({
           text: 'Treasure chest open! Look, a giant fish!',
           clips: check.voiceClips,
@@ -233,6 +367,7 @@
 
       onChestClosed() {
         activeChestPuzzle = null;
+        if (presentPendingLevelClear()) return;
         fishing.finishCatchAndContinue(activeMission);
         refreshAllUI();
       },
@@ -272,9 +407,10 @@
       },
 
       onChangeMode(mode) {
+        announceScheduler.cancel();
         profile.mode = mode;
         persist();
-        activeMission = Mission.generateMission(profile.activeZone, profile.mode);
+        activeMission = Mission.generateMission(activeLevel.zoneId, profile.mode);
         ui.renderParentPanel(profile);
         refreshAllUI();
       },
@@ -292,21 +428,27 @@
         persist();
       },
 
+      onSetUnlockAll(enabled) {
+        profile.unlockAllLevels = Boolean(enabled);
+        persist();
+        ui.renderParentPanel(profile);
+        refreshAllUI();
+      },
+
       onExportJson() {
         return Profile.exportProfileJson(profile);
       },
 
       onImportJson(text) {
+        announceScheduler.cancel();
         const res = Profile.importProfileJson(profile, text);
         if (res.ok) {
           profile = res.profile;
           audio.setBgmEnabled(profile.bgmEnabled);
           audio.setVoiceEnabled(profile.voiceEnabled);
-          activeMission = Mission.generateMission(profile.activeZone, profile.mode);
-          fishing.setZone(profile.activeZone, activeMission);
+          startLevel(profile.activeLevelId || 1, false);
           aquarium.syncFromProfile(profile);
           ui.renderParentPanel(profile);
-          refreshAllUI();
         }
         return res;
       },
@@ -317,21 +459,19 @@
       },
 
       onResetAll() {
+        announceScheduler.cancel();
         profile = Profile.resetAll();
         audio.setBgmEnabled(profile.bgmEnabled);
         audio.setVoiceEnabled(profile.voiceEnabled);
-        activeMission = Mission.generateMission(profile.activeZone, profile.mode);
-        fishing.setZone(profile.activeZone, activeMission);
+        startLevel(1, false);
         aquarium.syncFromProfile(profile);
         ui.renderParentPanel(profile);
-        refreshAllUI();
       },
     });
 
     const renderer = Renderer.createRenderer(ui.els.canvas);
     refreshAllUI();
 
-    // 60fps Game Loop
     let lastTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
     function tick(now) {
       const dt = Math.min(0.05, Math.max(0.004, (now - lastTs) / 1000));
@@ -354,9 +494,7 @@
       } else {
         const evs = aquarium.update(dt);
         for (let i = 0; i < evs.length; i++) {
-          if (evs[i].event === 'chomp') {
-            audio.playChomp();
-          }
+          if (evs[i].event === 'chomp') audio.playChomp();
         }
         renderer.renderAquarium(aquarium.getSnapshot(), profile.activeDecorations, dt);
       }
@@ -370,13 +508,20 @@
       requestAnimationFrame(tick);
     }
 
-    // Expose debug handle for automated checks
     root.__POCKET_FISH__ = {
       getProfile: () => profile,
       getActiveView: () => activeView,
+      getActiveLevel: () => activeLevel,
+      getLevelScore: () => levelScore,
       getMission: () => activeMission,
     };
   }
+
+  const api = { createAnnounceScheduler, boot };
+  if (typeof module === 'object' && module.exports) {
+    module.exports = api;
+  }
+  root.FishGame = api;
 
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') {

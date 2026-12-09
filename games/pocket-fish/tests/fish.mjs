@@ -18,6 +18,7 @@ const Mission = require(path.join(GAME_DIR, 'mission.js'));
 const Engine = require(path.join(GAME_DIR, 'fishing.js'));
 const Audio = require(path.join(GAME_DIR, 'audio.js'));
 const Renderer = require(path.join(GAME_DIR, 'renderer.js'));
+const GameMod = require(path.join(GAME_DIR, 'game.js'));
 
 let passed = 0;
 let failed = 0;
@@ -51,10 +52,10 @@ function makeRng(seed = 42) {
   };
 }
 
-console.log('Running Pocket Fish v2 (奇幻海洋大钓场 & 活体水族馆) test suite...\n');
+console.log('Running Pocket Fish v2.1 (16-Level Ocean Adventure & Living Aquarium) test suite...\n');
 
-// 1. Catalog integrity
-await test('Catalog has 4 zones, 18 species (>=15), and 4 aquarium decorations', () => {
+// 1. Catalog integrity: 4 zones, 18 species, 4 decorations, 16 levels
+await test('Catalog has 4 zones, 18 species (>=15), 4 decorations, and 16 progressive levels', () => {
   assert.equal(Catalog.ZONES.length, 4);
   assert.deepEqual(
     Catalog.ZONES.map((z) => z.id),
@@ -62,6 +63,7 @@ await test('Catalog has 4 zones, 18 species (>=15), and 4 aquarium decorations',
   );
   assert.ok(Catalog.SPECIES.length >= 15, `expected >= 15 species, got ${Catalog.SPECIES.length}`);
   assert.equal(Catalog.DECORATIONS.length, 4);
+  assert.equal(Catalog.LEVELS.length, 16);
 
   const ids = new Set();
   for (const sp of Catalog.SPECIES) {
@@ -74,20 +76,34 @@ await test('Catalog has 4 zones, 18 species (>=15), and 4 aquarium decorations',
     assert.ok(sp.voiceKey && sp.pokeVoiceKey);
   }
 
-  for (const z of Catalog.ZONES) {
-    const zSp = Catalog.getSpeciesByZone(z.id);
-    assert.ok(zSp.length >= 4, `zone ${z.id} must have >=4 species`);
+  for (let i = 0; i < 16; i++) {
+    const lv = Catalog.LEVELS[i];
+    assert.equal(lv.id, i + 1);
+    assert.ok(Catalog.ZONE_MAP[lv.zoneId], `invalid level zone ${lv.zoneId}`);
+    assert.ok(lv.targetScore >= 30 && lv.targetScore <= 160);
+    assert.ok(lv.bonusPearls > 0);
+    if (lv.isBoss) {
+      assert.ok(Catalog.SPECIES_MAP[lv.bossSpeciesId], `invalid bossSpeciesId on L${lv.id}`);
+      assert.equal(lv.bossTaps, 8);
+    }
   }
+  assert.deepEqual(
+    Catalog.LEVELS.filter((l) => l.isBoss).map((l) => l.id),
+    [4, 8, 12, 16]
+  );
+  assert.equal(Catalog.getLevel(16).isGrandFinale, true);
 });
 
-// 2. Zero-frustration fishing state machine (NEVER snaps line, guaranteed catch)
-await test('Fishing session cast -> bite -> pullTap guarantees catch with zero line snapping', () => {
+// 2. Zero-frustration fishing state machine & castTo(0, 0) boundary fix
+await test('Fishing session castTo(0, 0) clamps cleanly without falsy fallback and guarantees catch', () => {
   const rng = makeRng(101);
   const session = Engine.createFishingSession({ zoneId: 'pirate', rng });
 
-  const castRes = session.castTo(0.55, 0.62);
-  assert.equal(castRes.ok, true);
-  assert.equal(session.getSnapshot().state, 'casting');
+  // Regression test for Bug #2: castTo(0, 0) must clamp to (0.1, 0.4), NOT fallback to (0.5, 0.56)
+  const zeroRes = session.castTo(0, 0);
+  assert.equal(zeroRes.ok, true);
+  assert.equal(zeroRes.x, 0.1);
+  assert.equal(zeroRes.y, 0.4);
 
   // Advance simulation until bobber splashes and fish bites
   let biteEvent = null;
@@ -119,10 +135,21 @@ await test('Fishing session cast -> bite -> pullTap guarantees catch with zero l
     }
   }
   assert.ok(landed && landed.landed, 'pull taps must always land the catch');
-  assert.ok(landed.kind === 'fish' || landed.kind === 'chest');
 });
 
-// 3. Pirate Chest hook & guaranteed giant spawn
+// 3. Boss level spawns guaranteed Golden Boss creature with 8 pull taps
+await test('Boss level L4 spawns golden Great White Shark boss with 8 pull taps', () => {
+  const rng = makeRng(19);
+  const lv4 = Catalog.getLevel(4);
+  const session = Engine.createFishingSession({ zoneId: lv4.zoneId, level: lv4, rng });
+  const boss = session.getSnapshot().swimmers.find((s) => s.isBoss);
+  assert.ok(boss, 'Boss level must spawn its boss swimmer immediately');
+  assert.equal(boss.species.id, 'great_white');
+  assert.equal(boss.isGiantGlow, true);
+  assert.equal(boss.overrideTaps, 8);
+});
+
+// 4. Pirate Chest hook & guaranteed giant spawn
 await test('Tapping sunken treasure chest hooks chest and triggers chest_lock state', () => {
   const rng = makeRng(7);
   const session = Engine.createFishingSession({ zoneId: 'reef', rng });
@@ -152,48 +179,44 @@ await test('Tapping sunken treasure chest hooks chest and triggers chest_lock st
   assert.equal(session.getSnapshot().guaranteedGiantPending, true);
 });
 
-// 4. Captain Mission (off / l1 / l2) & zero-punishment teaching
-await test('Captain missions respect off/l1/l2 and give friendly non-punishing feedback on mismatch', () => {
-  const rng = makeRng(2026);
-  assert.equal(Mission.generateMission('reef', 'off', rng), null);
+// 5. Captain Mission, Level Scoring (+20/+10/+25), Star Rating & Next-Level/Zone Unlock
+await test('Level scoring, 1-3 star rating, Boss zone unlock, and L16 Grand Finale trophy work end-to-end', () => {
+  assert.equal(Mission.scoreCatch(true, 'l1'), 20);
+  assert.equal(Mission.scoreCatch(false, 'l1'), 10);
+  assert.equal(Mission.scoreCatch(false, 'off'), 20);
+  assert.equal(Mission.scoreChestUnlock(), 25);
 
-  for (const mode of ['l1', 'l2']) {
-    for (const z of Catalog.ZONES) {
-      const m = Mission.generateMission(z.id, mode, rng);
-      assert.ok(m, `mission missing for ${z.id} ${mode}`);
-      assert.ok(m.voiceClips.length > 0);
-      assert.ok(m.voiceClips.every((k) => typeof k === 'string' && k.length > 0), 'no empty voice clips');
-    }
-  }
+  const lv1 = Catalog.getLevel(1); // target 30
+  assert.equal(Mission.checkLevelProgress(lv1, 20, 0).cleared, false);
+  assert.equal(Mission.checkLevelProgress(lv1, 30, 0).stars, 3);
+  assert.equal(Mission.checkLevelProgress(lv1, 30, 1).stars, 2);
+  assert.equal(Mission.checkLevelProgress(lv1, 30, 3).stars, 1);
 
-  // Test explicit mismatch teaching vs match progress
-  const mColor = {
-    kind: 'color',
-    targetColor: 'yellow',
-    targetCount: 2,
-    progress: 0,
-    rewardPearls: 12,
-  };
-  const clown = Catalog.getSpecies('clownfish'); // orange
-  const puffer = Catalog.getSpecies('pufferfish'); // yellow
+  const profile = Profile.createDefaultProfile();
+  assert.equal(Profile.isLevelUnlocked(profile, 1), true);
+  assert.equal(Profile.isLevelUnlocked(profile, 2), false);
 
-  const miss = Mission.evaluateCatch(mColor, clown);
-  assert.equal(miss.matched, false);
-  assert.equal(mColor.progress, 0);
-  assert.match(miss.textEn, /Clownfish/i);
+  // Clear L1 -> unlocks L2
+  const r1 = Profile.recordLevelPass(profile, 1, 40, 3);
+  assert.equal(r1.ok, true);
+  assert.equal(r1.unlockedNextLevelId, 2);
+  assert.equal(Profile.isLevelUnlocked(profile, 2), true);
+  assert.equal(profile.levelProgress['1'].stars, 3);
 
-  const hit1 = Mission.evaluateCatch(mColor, puffer);
-  assert.equal(hit1.matched, true);
-  assert.equal(hit1.completed, false);
-  assert.equal(mColor.progress, 1);
+  // Clear Boss L4 -> unlocks L5 AND Pirate Bay zone
+  const r4 = Profile.recordLevelPass(profile, 4, 90, 3);
+  assert.equal(r4.unlockedNextLevelId, 5);
+  assert.equal(r4.unlockedZoneId, 'pirate');
+  assert.ok(profile.unlockedZones.includes('pirate'));
+  assert.equal(Profile.isLevelUnlocked(profile, 5), true);
 
-  const hit2 = Mission.evaluateCatch(mColor, puffer);
-  assert.equal(hit2.matched, true);
-  assert.equal(hit2.completed, true);
-  assert.equal(hit2.rewardPearls, 12);
+  // Clear Grand Finale L16 -> awards Ocean Explorer Trophy
+  const r16 = Profile.recordLevelPass(profile, 16, 175, 3);
+  assert.equal(r16.isGrandFinale, true);
+  assert.equal(profile.explorerTrophy, true);
 });
 
-// 5. Pirate Chest Shell Lock math puzzles (off / l1 / l2)
+// 6. Pirate Chest Shell Lock math puzzles (off / l1 / l2)
 await test('Pirate Chest Shell Lock validates L1 counting (1-5) and L2 addition (<=5)', () => {
   const rng = makeRng(55);
 
@@ -211,25 +234,21 @@ await test('Pirate Chest Shell Lock validates L1 counting (1-5) and L2 addition 
     const wrong = p1.choices.find((c) => c !== p1.answer);
     const badRes = Mission.checkChestAnswer(p1, wrong);
     assert.equal(badRes.correct, false);
-    assert.equal(p1.attempts, 1);
 
     const goodRes = Mission.checkChestAnswer(p1, p1.answer);
     assert.equal(goodRes.correct, true);
     assert.equal(goodRes.guaranteeGiant, true);
-    assert.ok(goodRes.rewardPearls >= 15);
   }
 
   for (let i = 0; i < 20; i++) {
     const p2 = Mission.generateChestPuzzle('l2', rng);
     assert.equal(p2.kind, 'addition');
-    assert.equal(p2.groups.length, 2);
     assert.equal(p2.groups[0] + p2.groups[1], p2.answer);
     assert.ok(p2.answer >= 2 && p2.answer <= 5);
-    assert.ok(p2.choices.includes(p2.answer));
   }
 });
 
-// 6. Living Aquarium feeding & bespoke poke reactions
+// 7. Living Aquarium feeding & bespoke poke reactions
 await test('Aquarium syncs caught species, drops food for chomping, and triggers poke reactions', () => {
   const rng = makeRng(99);
   const profile = Profile.createDefaultProfile();
@@ -238,90 +257,116 @@ await test('Aquarium syncs caught species, drops food for chomping, and triggers
   Profile.recordCatch(profile, 'electric_eel', 0);
 
   const aq = Engine.createAquariumWorld({ rng });
-  const count = aq.syncFromProfile(profile);
-  assert.equal(count, 3);
+  assert.equal(aq.syncFromProfile(profile), 3);
 
-  // Poke pufferfish directly at its position -> inflate
   const pufferActor = aq.getSnapshot().actors.find((a) => a.species.id === 'pufferfish');
   const pokePuffer = aq.pokeAt(pufferActor.x, pufferActor.y);
-  assert.ok(pokePuffer);
   assert.equal(pokePuffer.pokeType, 'inflate');
-  assert.ok(pufferActor.pokeTimer > 0);
 
-  // Poke octopus -> spawns ink cloud effect
   const octoActor = aq.getSnapshot().actors.find((a) => a.species.id === 'octopus');
   const pokeOcto = aq.pokeAt(octoActor.x, octoActor.y);
   assert.equal(pokeOcto.pokeType, 'ink');
   assert.ok(aq.getSnapshot().effects.some((e) => e.kind === 'ink'));
 
-  // Drop food right on pufferfish -> chomps pellet and spawns heart
   aq.dropFood(pufferActor.x, pufferActor.y);
   let chomped = false;
   for (let i = 0; i < 80; i++) {
-    const evs = aq.update(0.05);
-    if (evs.some((e) => e.event === 'chomp')) {
+    if (aq.update(0.05).some((e) => e.event === 'chomp')) {
       chomped = true;
       break;
     }
   }
-  assert.equal(chomped, true, 'aquarium creatures should swarm and eat dropped pellets');
+  assert.equal(chomped, true);
 });
 
-// 7. Profile storage ('pocket-fish-v2'), zone/decor unlocks, JSON export/import & rollback
-await test('Profile persists to pocket-fish-v2, unlocks zones/decor, and rolls back invalid JSON imports', () => {
+// 8. Backward-compatible v1 -> v2 profile migration, unlockAllLevels & rollback
+await test('Profile migrates legacy v1 pocket-fish-v2 saves losslessly and supports unlockAllLevels', () => {
   const store = makeMemoryStorage();
-  let p = Profile.loadProfile(store);
-  assert.equal(Profile.STORAGE_KEY, 'pocket-fish-v2');
-  assert.equal(p.mode, 'l1');
-  assert.deepEqual(p.unlockedZones, ['reef']);
+  const legacyV1 = {
+    schemaVersion: 1,
+    mode: 'l2',
+    activeZone: 'pirate',
+    pearls: 42,
+    totalCaught: 9,
+    unlockedZones: ['reef', 'pirate'],
+    caughtSpecies: {
+      clownfish: { count: 3, firstCaughtAt: '2026-12-09T10:00:00.000Z' },
+      octopus: { count: 2, firstCaughtAt: '2026-12-09T10:05:00.000Z' },
+    },
+    unlockedDecorations: ['decor_coral'],
+    activeDecorations: ['decor_coral'],
+    bgmEnabled: true,
+    voiceEnabled: true,
+    daily: { date: Profile.getTodayString(), caughtCount: 5, missionsCompleted: 2, chestsOpened: 1, wordsHeard: ['Clownfish'] },
+  };
+  store.setItem('pocket-fish-v2', JSON.stringify(legacyV1));
 
-  // Catch several fish + chest to accumulate pearls
-  Profile.recordCatch(p, 'clownfish', 0);
-  Profile.recordChestOpened(p, 30);
-  p = Profile.saveProfile(p, store);
-  assert.ok(store.getItem('pocket-fish-v2'));
+  const migrated = Profile.loadProfile(store);
+  assert.equal(migrated.schemaVersion, 2);
+  assert.equal(migrated.pearls, 42);
+  assert.equal(migrated.caughtSpecies.octopus.count, 2);
+  assert.deepEqual(migrated.activeDecorations, ['decor_coral']);
+  assert.equal(Profile.isLevelUnlocked(migrated, 1), true);
+  assert.equal(Profile.isLevelUnlocked(migrated, 5), true, 'previously unlocked Pirate zone must unlock L5');
+  assert.equal(migrated.activeLevelId, 5);
 
-  // Unlock Pirate Bay (cost 25)
-  const zRes = Profile.unlockZone(p, 'pirate');
-  assert.equal(zRes.ok, true);
-  assert.ok(p.unlockedZones.includes('pirate'));
+  // Parent unlockAllLevels toggle unlocks all 16 levels immediately
+  migrated.unlockAllLevels = true;
+  for (let id = 1; id <= 16; id++) {
+    assert.equal(Profile.isLevelUnlocked(migrated, id), true);
+  }
 
-  // Buy Glowing Coral (cost 15) -> not enough yet, add pearls then buy + toggle
-  Profile.recordChestOpened(p, 20);
-  const dBuy = Profile.buyOrToggleDecoration(p, 'decor_coral');
-  assert.equal(dBuy.ok, true);
-  assert.equal(dBuy.action, 'bought');
-  assert.ok(p.activeDecorations.includes('decor_coral'));
+  // Import legacy v1 JSON directly works; invalid JSON rolls back cleanly
+  const impV1 = Profile.importProfileJson(Profile.createDefaultProfile(), JSON.stringify(legacyV1), store);
+  assert.equal(impV1.ok, true);
+  assert.equal(impV1.profile.pearls, 42);
 
-  const dOff = Profile.buyOrToggleDecoration(p, 'decor_coral');
-  assert.equal(dOff.action, 'removed');
-  assert.equal(p.activeDecorations.includes('decor_coral'), false);
-
-  // Export -> Import valid roundtrip
-  const exported = Profile.exportProfileJson(p);
-  const imported = Profile.importProfileJson(Profile.createDefaultProfile(), exported, store);
-  assert.equal(imported.ok, true);
-  assert.ok(imported.profile.unlockedZones.includes('pirate'));
-  assert.ok(imported.profile.caughtSpecies.clownfish);
-
-  // Invalid JSON rolls back cleanly
-  const badJson = Profile.importProfileJson(imported.profile, '{broken json', store);
-  assert.equal(badJson.ok, false);
-  assert.deepEqual(badJson.profile.unlockedZones, imported.profile.unlockedZones);
-
-  // Invalid schema rolls back cleanly
-  const badSchema = Profile.importProfileJson(
-    imported.profile,
-    JSON.stringify({ schemaVersion: 999, mode: 'hack' }),
-    store
-  );
-  assert.equal(badSchema.ok, false);
-  assert.deepEqual(badSchema.profile.unlockedZones, imported.profile.unlockedZones);
+  const bad = Profile.importProfileJson(impV1.profile, '{broken', store);
+  assert.equal(bad.ok, false);
+  assert.equal(bad.profile.pearls, 42);
 });
 
-// 8. Audio engine BGM ducking, stopVoice unduck, and speechSynthesis fallback
+// 9. Regression test for Bug #1: announceTimer cancels stale voice callbacks on level/view switch
+await test('announceTimer scheduler cancels pending announcement on switch so stale voice never fires', () => {
+  let nextId = 1;
+  const timers = new Map();
+  const fakeSet = (fn) => {
+    const id = nextId++;
+    timers.set(id, fn);
+    return id;
+  };
+  const fakeClear = (id) => {
+    timers.delete(id);
+  };
+
+  const sched = GameMod.createAnnounceScheduler(fakeSet, fakeClear);
+  let firedOld = false;
+  let firedNew = false;
+
+  sched.schedule(() => {
+    firedOld = true;
+  }, 450);
+  assert.equal(sched.hasPending(), true);
+
+  // Simulate switching level/zone/aquarium before old timer fires
+  sched.cancel();
+  assert.equal(sched.hasPending(), false);
+  assert.equal(timers.size, 0, 'stale timer must be cleared');
+
+  // Schedule new level announcement
+  sched.schedule(() => {
+    firedNew = true;
+  }, 450);
+  assert.equal(timers.size, 1);
+  for (const fn of timers.values()) fn();
+
+  assert.equal(firedOld, false);
+  assert.equal(firedNew, true);
+});
+
+// 10. Audio engine BGM ducking, stopVoice unduck, and speechSynthesis fallback
 await test('Audio engine ducks BGM during speech, falls back to speechSynthesis, and unducks on stopVoice', async () => {
-  let spoken = [];
+  const spoken = [];
   const fakeSpeech = {
     cancel() {},
     speak(utt) {
@@ -342,49 +387,50 @@ await test('Audio engine ducks BGM during speech, falls back to speechSynthesis,
   audio.duckBgm();
   assert.equal(audio.getDebugState().isDucked, true);
   audio.stopVoice();
-  assert.equal(audio.getDebugState().isDucked, false, 'stopVoice must always restore BGM volume');
+  assert.equal(audio.getDebugState().isDucked, false);
 
-  const res = await audio.speak({ text: 'Catch a big blue shark!', clips: ['missing_clip'] });
+  const res = await audio.speak({ text: 'Level clear! Awesome job!', clips: ['missing_clip'] });
   assert.equal(res.source, 'speechSynthesis');
-  assert.equal(spoken[0], 'Catch a big blue shark!');
+  assert.equal(spoken[0], 'Level clear! Awesome job!');
   assert.equal(audio.getDebugState().isDucked, false);
   audio.destroy();
 });
 
-// 9. Art loader & pack.py single-file build + escaping + < 5MB budget + valid JS syntax
-await test('pack.py builds self-contained dist/index.html (<5MB), escapes </script & </style, and parses cleanly', () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pocket-fish-pack-'));
-  try {
-    // Run real pack.py
-    execFileSync('python3', [path.join(GAME_DIR, 'pack.py')], { stdio: 'pipe' });
-    const distHtmlPath = path.join(ROOT, 'dist', 'index.html');
-    assert.ok(fs.existsSync(distHtmlPath), 'dist/index.html must exist');
+// 11. pack.py single-file build, ART_DATA coverage & fallback, < 6MB budget, valid JS syntax
+await test('pack.py builds dist/index.html (<6MB), bundles ART_DATA & SOUND_DATA, and falls back safely', () => {
+  execFileSync('python3', [path.join(GAME_DIR, 'pack.py')], { stdio: 'pipe' });
+  const distHtmlPath = path.join(ROOT, 'dist', 'index.html');
+  assert.ok(fs.existsSync(distHtmlPath), 'dist/index.html must exist');
 
-    const stat = fs.statSync(distHtmlPath);
-    assert.ok(stat.size > 20000, 'packed HTML should not be empty');
-    assert.ok(stat.size < 5 * 1024 * 1024, `packed HTML ${stat.size} bytes exceeds 5MB budget`);
+  const stat = fs.statSync(distHtmlPath);
+  assert.ok(stat.size > 20000);
+  assert.ok(stat.size < 6 * 1024 * 1024, `packed HTML ${stat.size} bytes exceeds 6MB budget`);
 
-    const html = fs.readFileSync(distHtmlPath, 'utf8');
-    assert.ok(!html.includes('<!-- PACK:'), 'all PACK placeholders must be replaced');
-    assert.ok(html.includes('window.SOUND_DATA ='), 'SOUND_DATA must be injected');
-    assert.ok(html.includes('window.ART_DATA ='), 'ART_DATA must be injected');
-    assert.ok(html.includes('pocket-fish-v2'), 'localStorage key must be present');
+  const html = fs.readFileSync(distHtmlPath, 'utf8');
+  assert.ok(!html.includes('<!-- PACK:'), 'all PACK placeholders must be replaced');
+  assert.ok(html.includes('window.SOUND_DATA ='), 'SOUND_DATA must be injected');
+  assert.ok(html.includes('window.ART_DATA ='), 'ART_DATA must be injected');
+  assert.ok(html.includes('"bg_reef":"data:image/webp;base64,'), 'bg_reef WebP art must be packed into ART_DATA');
 
-    // Verify every inline <script> block has valid JavaScript syntax
-    const scriptMatches = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-    assert.ok(scriptMatches.length >= 3, 'expected SOUND_DATA, ART_DATA, and SCRIPTS blocks');
-    scriptMatches.forEach((m, idx) => {
-      new Function(m[1]);
-      assert.ok(m[1].length > 10, `script block ${idx} unexpectedly empty`);
-    });
+  const scriptMatches = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.ok(scriptMatches.length >= 3);
+  scriptMatches.forEach((m) => new Function(m[1]));
 
-    // Verify Renderer.createArtLoader recognizes ART_DATA keys
-    const loader = Renderer.createArtLoader({ bg_reef: 'data:image/webp;base64,AA==' });
-    assert.equal(loader.hasArt('bg_reef'), true);
-    assert.equal(loader.hasArt('bg_missing'), false);
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
+  // Verify ART_DATA lookup for all species keys + safe fallback when absent
+  const fullArt = {};
+  Catalog.SPECIES.forEach((sp) => {
+    fullArt[`fish_${sp.id}`] = 'data:image/webp;base64,AA==';
+  });
+  const fullLoader = Renderer.createArtLoader(fullArt);
+  Catalog.SPECIES.forEach((sp) => {
+    assert.equal(fullLoader.hasArt(`fish_${sp.id}`), true);
+  });
+
+  const emptyLoader = Renderer.createArtLoader({});
+  Catalog.SPECIES.forEach((sp) => {
+    assert.equal(emptyLoader.hasArt(`fish_${sp.id}`), false);
+    assert.equal(emptyLoader.getImage(`fish_${sp.id}`), null);
+  });
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

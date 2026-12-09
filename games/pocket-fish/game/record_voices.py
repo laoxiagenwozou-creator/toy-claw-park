@@ -81,6 +81,9 @@ CLIPS = [
     ("phrase_count_pearls", CHILD_VOICE, "Count the pearls!", "-4%"),
     ("phrase_treasure_open", CHILD_VOICE, "Hooray! Treasure open! Look, a giant fish!", "-2%"),
     ("phrase_try_again", CHILD_VOICE, "Almost! Try again!", "-4%"),
+    ("phrase_boss_time", CHILD_VOICE, "Boss time! Catch the giant sea friend!", "-2%"),
+    ("phrase_level_clear", CHILD_VOICE, "Level clear! Awesome job!", "-2%"),
+    ("phrase_grand_champion", CHILD_VOICE, "Hooray! You beat all levels! Ocean explorer champion!", "-2%"),
     # Aquarium poke reactions
     ("poke_wiggle", CHILD_VOICE, "Wiggle wiggle!", "+2%"),
     ("poke_twinkle", CHILD_VOICE, "Twinkle star!", "+2%"),

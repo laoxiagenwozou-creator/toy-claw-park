@@ -526,6 +526,217 @@
     white: { en: 'white', zh: '白色', hex: '#E2E8F0', voiceKey: 'color_white' },
   };
 
+  const LEVELS = [
+    // Zone 1: Sunny Coral Reef (L1-L4)
+    {
+      id: 1,
+      chapterIndex: 1,
+      zoneId: 'reef',
+      titleZh: '小丑鱼的泡泡湾',
+      titleEn: 'Clownfish Bubble Bay',
+      targetScore: 30,
+      bonusPearls: 8,
+      isBoss: false,
+      featuredSpeciesId: 'clownfish',
+      focus: 'intro',
+    },
+    {
+      id: 2,
+      chapterIndex: 1,
+      zoneId: 'reef',
+      titleZh: '彩色热带鱼派对',
+      titleEn: 'Rainbow Fish Party',
+      targetScore: 45,
+      bonusPearls: 10,
+      isBoss: false,
+      featuredSpeciesId: 'yellow_tang',
+      focus: 'color',
+    },
+    {
+      id: 3,
+      chapterIndex: 1,
+      zoneId: 'reef',
+      titleZh: '鼓鼓河豚与海龟',
+      titleEn: 'Puffer & Turtle Cove',
+      targetScore: 60,
+      bonusPearls: 12,
+      isBoss: false,
+      featuredSpeciesId: 'pufferfish',
+      focus: 'size_chest',
+    },
+    {
+      id: 4,
+      chapterIndex: 1,
+      zoneId: 'reef',
+      titleZh: '珊瑚礁巨型金鲨 Boss 战',
+      titleEn: 'Golden Shark Boss',
+      targetScore: 80,
+      bonusPearls: 18,
+      isBoss: true,
+      bossSpeciesId: 'great_white',
+      bossTaps: 8,
+      unlocksZoneId: 'pirate',
+      focus: 'boss',
+    },
+
+    // Zone 2: Pirate Shipwreck Bay (L5-L8)
+    {
+      id: 5,
+      chapterIndex: 2,
+      zoneId: 'pirate',
+      titleZh: '海盗船长的浅滩',
+      titleEn: 'Pirate Captain Shoals',
+      targetScore: 60,
+      bonusPearls: 10,
+      isBoss: false,
+      featuredSpeciesId: 'red_snapper',
+      focus: 'color',
+    },
+    {
+      id: 6,
+      chapterIndex: 2,
+      zoneId: 'pirate',
+      titleZh: '双倍珍珠宝箱',
+      titleEn: 'Double Pearl Chests',
+      targetScore: 75,
+      bonusPearls: 12,
+      isBoss: false,
+      extraChests: 2,
+      focus: 'chest',
+    },
+    {
+      id: 7,
+      chapterIndex: 2,
+      zoneId: 'pirate',
+      titleZh: '墨汁章鱼捉迷藏',
+      titleEn: 'Octopus Hide & Seek',
+      targetScore: 90,
+      bonusPearls: 14,
+      isBoss: false,
+      featuredSpeciesId: 'octopus',
+      focus: 'species',
+    },
+    {
+      id: 8,
+      chapterIndex: 2,
+      zoneId: 'pirate',
+      titleZh: '黄金海盗王宝箱 Boss 战',
+      titleEn: 'Pirate King Treasure Boss',
+      targetScore: 110,
+      bonusPearls: 22,
+      isBoss: true,
+      bossSpeciesId: 'great_white',
+      bossTaps: 8,
+      extraChests: 2,
+      unlocksZoneId: 'arctic',
+      focus: 'boss',
+    },
+
+    // Zone 3: Arctic Iceberg Sea (L9-L12)
+    {
+      id: 9,
+      chapterIndex: 3,
+      zoneId: 'arctic',
+      titleZh: '企鹅滑冰场',
+      titleEn: 'Penguin Ice Rink',
+      targetScore: 80,
+      bonusPearls: 12,
+      isBoss: false,
+      featuredSpeciesId: 'penguin',
+      focus: 'species',
+    },
+    {
+      id: 10,
+      chapterIndex: 3,
+      zoneId: 'arctic',
+      titleZh: '雪白海豹点名',
+      titleEn: 'Snow Seal Roll Call',
+      targetScore: 95,
+      bonusPearls: 14,
+      isBoss: false,
+      featuredSpeciesId: 'seal',
+      focus: 'color',
+    },
+    {
+      id: 11,
+      chapterIndex: 3,
+      zoneId: 'arctic',
+      titleZh: '独角鲸的冰洞',
+      titleEn: 'Narwhal Ice Cave',
+      targetScore: 110,
+      bonusPearls: 16,
+      isBoss: false,
+      featuredSpeciesId: 'narwhal',
+      focus: 'size',
+    },
+    {
+      id: 12,
+      chapterIndex: 3,
+      zoneId: 'arctic',
+      titleZh: '极地虎鲸大冒险 Boss 战',
+      titleEn: 'Polar Orca Boss',
+      targetScore: 130,
+      bonusPearls: 25,
+      isBoss: true,
+      bossSpeciesId: 'orca',
+      bossTaps: 8,
+      unlocksZoneId: 'abyss',
+      focus: 'boss',
+    },
+
+    // Zone 4: Glowing Deep Abyss (L13-L16)
+    {
+      id: 13,
+      chapterIndex: 4,
+      zoneId: 'abyss',
+      titleZh: '星光水母群',
+      titleEn: 'Starlight Jellyfish',
+      targetScore: 100,
+      bonusPearls: 14,
+      isBoss: false,
+      featuredSpeciesId: 'jellyfish',
+      focus: 'species',
+    },
+    {
+      id: 14,
+      chapterIndex: 4,
+      zoneId: 'abyss',
+      titleZh: '小灯笼鱼探路',
+      titleEn: 'Anglerfish Trail',
+      targetScore: 120,
+      bonusPearls: 16,
+      isBoss: false,
+      featuredSpeciesId: 'anglerfish',
+      focus: 'species',
+    },
+    {
+      id: 15,
+      chapterIndex: 4,
+      zoneId: 'abyss',
+      titleZh: '黄金潜水艇救援',
+      titleEn: 'Yellow Sub Rescue',
+      targetScore: 140,
+      bonusPearls: 18,
+      isBoss: false,
+      featuredSpeciesId: 'submarine',
+      focus: 'size',
+    },
+    {
+      id: 16,
+      chapterIndex: 4,
+      zoneId: 'abyss',
+      titleZh: '深海蓝鲸终极庆典 Boss 战',
+      titleEn: 'Giant Blue Whale Finale',
+      targetScore: 160,
+      bonusPearls: 35,
+      isBoss: true,
+      bossSpeciesId: 'blue_whale',
+      bossTaps: 8,
+      isGrandFinale: true,
+      focus: 'boss',
+    },
+  ];
+
   const ZONE_MAP = Object.create(null);
   ZONES.forEach((z) => {
     ZONE_MAP[z.id] = z;
@@ -539,6 +750,11 @@
   const DECORATION_MAP = Object.create(null);
   DECORATIONS.forEach((d) => {
     DECORATION_MAP[d.id] = d;
+  });
+
+  const LEVEL_MAP = Object.create(null);
+  LEVELS.forEach((lv) => {
+    LEVEL_MAP[lv.id] = lv;
   });
 
   function getZone(zoneId) {
@@ -557,6 +773,14 @@
     return DECORATION_MAP[decorId] || null;
   }
 
+  function getLevel(levelId) {
+    return LEVEL_MAP[Number(levelId)] || LEVELS[0];
+  }
+
+  function getLevelsByZone(zoneId) {
+    return LEVELS.filter((lv) => lv.zoneId === zoneId);
+  }
+
   function numberVoiceKey(n) {
     const k = Math.max(0, Math.min(10, Math.floor(Number(n) || 0)));
     return `num_${k}`;
@@ -566,15 +790,19 @@
     ZONES,
     SPECIES,
     DECORATIONS,
+    LEVELS,
     MODES,
     COLORS,
     ZONE_MAP,
     SPECIES_MAP,
     DECORATION_MAP,
+    LEVEL_MAP,
     getZone,
     getSpecies,
     getSpeciesByZone,
     getDecoration,
+    getLevel,
+    getLevelsByZone,
     numberVoiceKey,
   };
 

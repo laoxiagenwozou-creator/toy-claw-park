@@ -304,11 +304,23 @@
 
   <script>
     (function () {
+      var tapAudioCtx = null;
+      function getTapAudioContext() {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        if (!tapAudioCtx) {
+          tapAudioCtx = new Ctx();
+        }
+        if (tapAudioCtx.state === 'suspended' && typeof tapAudioCtx.resume === 'function') {
+          tapAudioCtx.resume().catch(function () {});
+        }
+        return tapAudioCtx;
+      }
+
       function playTapChime() {
         try {
-          var Ctx = window.AudioContext || window.webkitAudioContext;
-          if (!Ctx) return;
-          var ctx = new Ctx();
+          var ctx = getTapAudioContext();
+          if (!ctx) return;
           var osc = ctx.createOscillator();
           var g = ctx.createGain();
           osc.type = 'triangle';

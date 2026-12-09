@@ -19,6 +19,7 @@
     const rng = typeof opts.rng === 'function' ? opts.rng : Math.random;
 
     let zoneId = opts.zoneId || 'reef';
+    let levelConfig = opts.level || null;
     let state = 'idle'; // 'idle' | 'casting' | 'waiting' | 'reeling' | 'caught' | 'chest_lock'
     let nextEntityId = 1;
     let swimmers = [];
@@ -121,7 +122,9 @@
         dir: fromLeft ? 1 : -1,
         speed: baseSpeed,
         phase: randomBetween(0, Math.PI * 2),
-        isGiantGlow: Boolean(species.isGiant || o.forceGiant),
+        isGiantGlow: Boolean(species.isGiant || o.forceGiant || o.isBoss),
+        isBoss: Boolean(o.isBoss),
+        overrideTaps: o.overrideTaps ? clamp(o.overrideTaps, 3, 10) : null,
         state: 'swim', // 'swim' | 'approach' | 'hooked'
       };
       swimmers.push(actor);
@@ -141,28 +144,62 @@
       return chest;
     }
 
-    function populateZone(newZoneId, activeMission) {
+    function populateZone(newZoneId, activeMission, level) {
       zoneId = Catalog.getZone(newZoneId).id;
+      if (level !== undefined) {
+        levelConfig = level;
+      }
       swimmers = [];
       chests = [];
+
+      // Boss level guarantees its iconic Golden Boss creature!
+      if (levelConfig && levelConfig.isBoss && levelConfig.bossSpeciesId) {
+        const bossSp = Catalog.getSpecies(levelConfig.bossSpeciesId);
+        if (bossSp) {
+          spawnSwimmer({
+            species: bossSp,
+            forceGiant: true,
+            isBoss: true,
+            overrideTaps: levelConfig.bossTaps || 8,
+            x: randomBetween(0.45, 0.72),
+          });
+        }
+      } else if (levelConfig && levelConfig.featuredSpeciesId) {
+        const featSp = Catalog.getSpecies(levelConfig.featuredSpeciesId);
+        if (featSp) {
+          spawnSwimmer({ species: featSp, x: randomBetween(0.32, 0.68) });
+        }
+      }
 
       // Ensure at least 2 mission-helpful fish, 1 giant shadow, and colorful variety (total 8)
       if (activeMission) {
         spawnSwimmer({ mission: activeMission, x: randomBetween(0.2, 0.45) });
         spawnSwimmer({ mission: activeMission, x: randomBetween(0.55, 0.82) });
       }
-      spawnSwimmer({ forceGiant: true, x: randomBetween(0.35, 0.72) });
+      if (!swimmers.some((s) => s.isGiantGlow)) {
+        spawnSwimmer({ forceGiant: true, x: randomBetween(0.35, 0.72) });
+      }
       while (swimmers.length < 8) {
         spawnSwimmer({ x: randomBetween(0.1, 0.9) });
       }
 
-      // Always keep 1 bubbling pirate treasure chest on the seabed
-      spawnChest(randomBetween(0.32, 0.78));
+      // Spawn 1 (or 2 on double-chest/boss levels) bubbling pirate treasure chests on the seabed
+      const chestCount = levelConfig && levelConfig.extraChests ? levelConfig.extraChests : 1;
+      for (let i = 0; i < chestCount; i++) {
+        const slotX = chestCount === 2 ? (i === 0 ? randomBetween(0.26, 0.44) : randomBetween(0.62, 0.82)) : randomBetween(0.32, 0.78);
+        spawnChest(slotX);
+      }
     }
 
-    function setZone(newZoneId, activeMission) {
+    function setZone(newZoneId, activeMission, level) {
       resetToIdle();
-      populateZone(newZoneId, activeMission);
+      populateZone(newZoneId, activeMission, level !== undefined ? level : null);
+    }
+
+    function setLevel(level, activeMission) {
+      const lv = level || Catalog.getLevel(1);
+      resetToIdle();
+      populateZone(lv.zoneId, activeMission, lv);
     }
 
     function triggerGuaranteedGiant() {
@@ -203,8 +240,10 @@
         resetToIdle();
       }
 
-      const tx = clamp(Number(normX) || 0.5, 0.1, 0.92);
-      const ty = clamp(Number(normY) || 0.56, 0.4, 0.88);
+      const rawX = Number(normX);
+      const rawY = Number(normY);
+      const tx = clamp(Number.isFinite(rawX) ? rawX : 0.5, 0.1, 0.92);
+      const ty = clamp(Number.isFinite(rawY) ? rawY : 0.56, 0.4, 0.88);
 
       bobber.active = true;
       bobber.startX = 0.25;
@@ -285,7 +324,7 @@
       } else {
         target.entity.state = 'hooked';
         reel.species = target.entity.species;
-        reel.tapsRequired = clamp(target.entity.species.tapsRequired || 4, 3, 8);
+        reel.tapsRequired = target.entity.overrideTaps || clamp(target.entity.species.tapsRequired || 4, 3, 8);
       }
       return {
         event: 'bite',
@@ -367,6 +406,19 @@
 
     function finishCatchAndContinue(activeMission) {
       resetToIdle();
+      // Keep Boss creature represented on Boss levels
+      if (levelConfig && levelConfig.isBoss && levelConfig.bossSpeciesId && !swimmers.some((s) => s.isBoss)) {
+        const bossSp = Catalog.getSpecies(levelConfig.bossSpeciesId);
+        if (bossSp) {
+          spawnSwimmer({
+            species: bossSp,
+            forceGiant: true,
+            isBoss: true,
+            overrideTaps: levelConfig.bossTaps || 8,
+            fromLeft: rng() > 0.5,
+          });
+        }
+      }
       // Replenish swimmers so water is always lively
       while (swimmers.length < 8) {
         const wantMission = activeMission && swimmers.length === 7;
@@ -377,7 +429,8 @@
           fromLeft: rng() > 0.5,
         });
       }
-      if (chests.length < 1) {
+      const targetChests = levelConfig && levelConfig.extraChests ? levelConfig.extraChests : 1;
+      while (chests.length < targetChests) {
         spawnChest();
       }
     }
@@ -487,10 +540,11 @@
       };
     }
 
-    populateZone(zoneId, opts.mission || null);
+    populateZone(zoneId, opts.mission || null, levelConfig);
 
     return {
       setZone,
+      setLevel,
       castTo,
       pullTap,
       update,

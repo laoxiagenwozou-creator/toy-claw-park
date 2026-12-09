@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>奇幻海洋大钓场 &amp; 活体水族馆 · Pocket Fish v2</title>
+  <title>奇幻海洋大钓场 &amp; 活体水族馆 · Pocket Fish v2.1</title>
   <!-- PACK:STYLE -->
   <link rel="stylesheet" href="style.css" />
   <!-- /PACK:STYLE -->
@@ -18,11 +18,26 @@
       <div class="view-switch" role="tablist" aria-label="切换模式">
         <button id="btnViewFishing" class="switch-btn active" type="button">🎣 出海钓鱼</button>
         <button id="btnViewAquarium" class="switch-btn" type="button">
-          🐠 我的水族馆 <span id="aquariumCountBadge" class="count-pill">0/18</span>
+          🐠 水族馆 <span id="aquariumCountBadge" class="count-pill">0/18</span>
         </button>
       </div>
 
-      <nav id="zoneBar" class="zone-bar" aria-label="切换海域"></nav>
+      <!-- Level Progress + Voyage Map Button (Fishing View) -->
+      <div id="voyageHud" class="voyage-hud">
+        <button id="btnOpenMap" class="map-btn" type="button">🗺️ 航海图</button>
+        <button id="levelScorePill" class="level-score-pill" type="button" title="点击打开 16 关航海图">
+          <div class="level-title-row">
+            <span id="levelBadge" class="level-tag">L1</span>
+            <span id="levelTitle" class="level-title">小丑鱼的泡泡湾</span>
+          </div>
+          <div class="level-bar-row">
+            <div class="level-bar-track">
+              <div id="levelBarFill" class="level-bar-fill" style="width:0%"></div>
+            </div>
+            <span id="levelScoreText" class="level-score-text">0/30</span>
+          </div>
+        </button>
+      </div>
 
       <div class="hud-right">
         <div class="pearl-pill" aria-live="polite">
@@ -49,7 +64,7 @@
 
     <!-- Fishing Idle Hint -->
     <div id="fishingHint" class="floating-hint">
-      🌊 点一下水面任意位置，甩出钓竿！金光大黑影是超级巨鱼哦！
+      🌊 点一下水面任意位置甩竿！目标鱼 +20 分、其他鱼 +10 分、宝箱 +25 分！
     </div>
 
     <!-- Giant Pulsing PULL! Button (Fishing Reeling Phase) -->
@@ -75,11 +90,43 @@
         <h2 id="catchNameZh" class="catch-name-zh">小丑鱼</h2>
         <div id="catchNameEn" class="catch-name-en">Clownfish</div>
         <p id="catchFeedback" class="catch-feedback">哇！钓到啦！</p>
-        <div id="catchPearlGain" class="catch-pearls">+4 🦪 珍珠</div>
+        <div class="catch-rewards-row">
+          <span id="catchScoreGain" class="catch-score-pill">+20 ⭐ 航海分</span>
+          <span id="catchPearlGain" class="catch-pearls">+4 🦪 珍珠</span>
+        </div>
         <div class="catch-actions">
           <button id="btnKeepFishing" class="primary-btn" type="button">🎣 继续钓鱼</button>
           <button id="btnGoAquarium" class="secondary-btn" type="button">🐠 去水族馆看它</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Level Clear / Boss Victory Celebration Modal -->
+    <div id="levelClearModal" class="modal-backdrop" hidden>
+      <div class="celebrate-card clear-card">
+        <div id="clearFireworks" class="clear-fireworks">🎉 ⭐ 🎊</div>
+        <div id="clearTitle" class="clear-title">航海过关啦！</div>
+        <div id="clearLevelName" class="clear-sub">L1 · 小丑鱼的泡泡湾</div>
+        <div id="clearStars" class="clear-stars">⭐⭐⭐</div>
+        <div id="clearStats" class="clear-stats">本关得分 40 / 30 · 额外奖励 +8 🦪</div>
+        <div id="clearUnlockBanner" class="clear-unlock" hidden></div>
+        <div class="catch-actions">
+          <button id="btnNextLevel" class="primary-btn" type="button">⛵ 下一关 ▶</button>
+          <button id="btnReplayLevel" class="secondary-btn" type="button">🔄 再玩一次</button>
+          <button id="btnClearOpenMap" class="mini-pill-btn" type="button">🗺️ 航海图</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 16-Level Voyage Map Modal -->
+    <div id="mapModal" class="modal-backdrop" hidden>
+      <div class="map-card">
+        <div class="parent-head">
+          <h2>🗺️ 16 关奇幻海洋航海图</h2>
+          <button id="btnMapClose" class="close-btn" type="button" aria-label="关闭">✕</button>
+        </div>
+        <div id="mapTrophyBanner" class="map-trophy" hidden>🏆 恭喜获得【海洋探险家终极奖杯】！全部 16 关已征服！</div>
+        <div id="mapChapters" class="map-chapters"></div>
       </div>
     </div>
 
@@ -138,6 +185,10 @@
           <label class="toggle-row">
             <span>🗣️ 英语童声语音</span>
             <input id="chkVoice" type="checkbox" checked />
+          </label>
+          <label class="toggle-row">
+            <span>🗺️ 一键解锁全部 16 关</span>
+            <input id="chkUnlockAll" type="checkbox" />
           </label>
         </div>
 

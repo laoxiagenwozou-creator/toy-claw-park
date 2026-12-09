@@ -374,13 +374,51 @@
     };
   }
 
+  const SCORE_RULES = {
+    MISSION_MATCH_CATCH: 20,
+    NON_TARGET_CATCH: 10,
+    CHEST_UNLOCK: 25,
+  };
+
+  function scoreCatch(matched, mode) {
+    // In 'off' mode, every catch counts generously so kids clear levels joyfully
+    if (mode === 'off') return SCORE_RULES.MISSION_MATCH_CATCH;
+    return matched ? SCORE_RULES.MISSION_MATCH_CATCH : SCORE_RULES.NON_TARGET_CATCH;
+  }
+
+  function scoreChestUnlock() {
+    return SCORE_RULES.CHEST_UNLOCK;
+  }
+
+  function computeLevelStars(level, score, wrongChestAttempts) {
+    if (!level || score < level.targetScore) return 0;
+    const wrong = Math.max(0, Math.floor(Number(wrongChestAttempts) || 0));
+    if (wrong === 0 || (wrong === 1 && score >= level.targetScore + 15)) return 3;
+    if (wrong <= 2) return 2;
+    return 1;
+  }
+
+  function checkLevelProgress(level, currentScore, wrongChestAttempts) {
+    if (!level) return { cleared: false, stars: 0, ratio: 0 };
+    const score = Math.max(0, Math.floor(Number(currentScore) || 0));
+    const cleared = score >= level.targetScore;
+    const stars = cleared ? computeLevelStars(level, score, wrongChestAttempts) : 0;
+    const ratio = Math.min(1, level.targetScore > 0 ? score / level.targetScore : 1);
+    return { cleared, stars, ratio, score, targetScore: level.targetScore };
+  }
+
   const api = {
+    SCORE_RULES,
     cleanClips,
     generateMission,
     matchesMission,
     evaluateCatch,
     generateChestPuzzle,
     checkChestAnswer,
+    scoreCatch,
+    scoreChestUnlock,
+    computeLevelStars,
+    checkLevelProgress,
   };
 
   if (typeof module === 'object' && module.exports) {

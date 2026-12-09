@@ -171,7 +171,9 @@ def encode_art_asset(path: Path) -> tuple[str, int, str]:
         res = fn(path, stem)
         if res is not None:
             out_bytes, mime = res
-            if len(out_bytes) < len(raw) or mime != orig_mime:
+            if orig_mime == "image/webp" and len(out_bytes) >= len(raw):
+                continue
+            if len(out_bytes) < len(raw) or (orig_mime != "image/webp" and mime == "image/webp"):
                 b64 = base64.b64encode(out_bytes).decode("ascii")
                 return f"data:{mime};base64,{b64}", len(out_bytes), name
             break

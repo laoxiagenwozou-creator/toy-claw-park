@@ -2,6 +2,7 @@
   'use strict';
 
   const Catalog = root.FishCatalog;
+  const Profile = root.FishProfile;
 
   function createUI(handlers) {
     const h = handlers || {};
@@ -11,7 +12,13 @@
       btnViewFishing: document.getElementById('btnViewFishing'),
       btnViewAquarium: document.getElementById('btnViewAquarium'),
       aquariumCountBadge: document.getElementById('aquariumCountBadge'),
-      zoneBar: document.getElementById('zoneBar'),
+      voyageHud: document.getElementById('voyageHud'),
+      btnOpenMap: document.getElementById('btnOpenMap'),
+      levelScorePill: document.getElementById('levelScorePill'),
+      levelBadge: document.getElementById('levelBadge'),
+      levelTitle: document.getElementById('levelTitle'),
+      levelBarFill: document.getElementById('levelBarFill'),
+      levelScoreText: document.getElementById('levelScoreText'),
       pearlCount: document.getElementById('pearlCount'),
       btnAudioToggle: document.getElementById('btnAudioToggle'),
       btnParentHold: document.getElementById('btnParentHold'),
@@ -35,9 +42,26 @@
       catchNameZh: document.getElementById('catchNameZh'),
       catchNameEn: document.getElementById('catchNameEn'),
       catchFeedback: document.getElementById('catchFeedback'),
+      catchScoreGain: document.getElementById('catchScoreGain'),
       catchPearlGain: document.getElementById('catchPearlGain'),
       btnKeepFishing: document.getElementById('btnKeepFishing'),
       btnGoAquarium: document.getElementById('btnGoAquarium'),
+
+      levelClearModal: document.getElementById('levelClearModal'),
+      clearFireworks: document.getElementById('clearFireworks'),
+      clearTitle: document.getElementById('clearTitle'),
+      clearLevelName: document.getElementById('clearLevelName'),
+      clearStars: document.getElementById('clearStars'),
+      clearStats: document.getElementById('clearStats'),
+      clearUnlockBanner: document.getElementById('clearUnlockBanner'),
+      btnNextLevel: document.getElementById('btnNextLevel'),
+      btnReplayLevel: document.getElementById('btnReplayLevel'),
+      btnClearOpenMap: document.getElementById('btnClearOpenMap'),
+
+      mapModal: document.getElementById('mapModal'),
+      btnMapClose: document.getElementById('btnMapClose'),
+      mapTrophyBanner: document.getElementById('mapTrophyBanner'),
+      mapChapters: document.getElementById('mapChapters'),
 
       chestModal: document.getElementById('chestModal'),
       chestCard: document.getElementById('chestCard'),
@@ -60,6 +84,7 @@
       parentModeGroup: document.getElementById('parentModeGroup'),
       chkBgm: document.getElementById('chkBgm'),
       chkVoice: document.getElementById('chkVoice'),
+      chkUnlockAll: document.getElementById('chkUnlockAll'),
       parentReport: document.getElementById('parentReport'),
       parentWords: document.getElementById('parentWords'),
       btnExportJson: document.getElementById('btnExportJson'),
@@ -83,7 +108,7 @@
       }, durationMs || 2600);
     }
 
-    function renderHeader(profile, activeView) {
+    function renderHeader(profile, activeView, levelScore) {
       if (els.pearlCount) els.pearlCount.textContent = String(profile.pearls || 0);
       const ownedCount = Object.keys(profile.caughtSpecies || {}).length;
       if (els.aquariumCountBadge) {
@@ -91,29 +116,22 @@
       }
       if (els.btnViewFishing) els.btnViewFishing.classList.toggle('active', activeView === 'fishing');
       if (els.btnViewAquarium) els.btnViewAquarium.classList.toggle('active', activeView === 'aquarium');
-      if (els.zoneBar) els.zoneBar.hidden = activeView !== 'fishing';
+      if (els.voyageHud) els.voyageHud.hidden = activeView !== 'fishing';
       if (els.aquariumDock) els.aquariumDock.hidden = activeView !== 'aquarium';
       if (els.aquariumEmpty) els.aquariumEmpty.hidden = !(activeView === 'aquarium' && ownedCount === 0);
       if (els.btnAudioToggle) els.btnAudioToggle.textContent = profile.bgmEnabled ? '🎵' : '🔇';
 
-      if (els.zoneBar) {
-        els.zoneBar.innerHTML = '';
-        Catalog.ZONES.forEach((z) => {
-          const unlocked = profile.unlockedZones.includes(z.id);
-          const canUnlock = !unlocked && profile.pearls >= z.unlockCost;
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'zone-pill' +
-            (profile.activeZone === z.id ? ' active' : '') +
-            (!unlocked ? ' locked' : '') +
-            (canUnlock ? ' can-unlock' : '');
-          btn.textContent = unlocked
-            ? `${z.icon} ${z.nameZh}`
-            : `🔒 ${z.nameZh} (${z.unlockCost}🦪)`;
-          btn.addEventListener('click', () => h.onSelectZone && h.onSelectZone(z.id));
-          els.zoneBar.appendChild(btn);
-        });
+      // Level progress bar
+      const lv = Catalog.getLevel(profile.activeLevelId || 1);
+      const sc = Math.max(0, Math.floor(Number(levelScore) || 0));
+      const pct = Math.min(100, Math.round((sc / lv.targetScore) * 100));
+      if (els.levelBadge) {
+        els.levelBadge.textContent = lv.isBoss ? `👑 L${lv.id}` : `L${lv.id}`;
+        els.levelBadge.classList.toggle('boss', Boolean(lv.isBoss));
       }
+      if (els.levelTitle) els.levelTitle.textContent = lv.titleZh;
+      if (els.levelBarFill) els.levelBarFill.style.width = `${pct}%`;
+      if (els.levelScoreText) els.levelScoreText.textContent = `${sc}/${lv.targetScore}`;
 
       if (els.decorList && activeView === 'aquarium') {
         els.decorList.innerHTML = '';
@@ -164,7 +182,7 @@
         if (snapshot.reel.kind === 'chest') {
           els.pullTitle.textContent = '🏴‍☠️ 钩到沉底海盗宝箱啦！狂点拉上来！';
         } else if (snapshot.reel.species && snapshot.reel.species.isGiant) {
-          els.pullTitle.textContent = '🌟 超级大巨鱼咬钩啦！快使劲狂点！';
+          els.pullTitle.textContent = '👑 超级大巨鱼咬钩啦！快使劲狂点！';
         } else {
           els.pullTitle.textContent = '🎣 小鱼咬钩啦！狂点按钮拉进船舱！';
         }
@@ -183,7 +201,6 @@
       c.width = 200;
       c.height = 120;
       const miniRenderer = root.FishRenderer.createRenderer(c, { artData });
-      // Draw single specimen nicely centered using a lightweight aquarium snapshot
       miniRenderer.renderAquarium(
         {
           actors: [{ species, x: 0.5, y: 0.5, dir: 1, phase: 0.4, pokeTimer: 0, pokeType: null }],
@@ -206,12 +223,109 @@
       els.catchNameZh.textContent = sp.nameZh;
       els.catchNameEn.textContent = sp.nameEn;
       els.catchFeedback.textContent = payload.feedbackZh || `太棒了！钓到了${sp.nameZh}！`;
+      if (els.catchScoreGain) els.catchScoreGain.textContent = `+${payload.scoreGain || 10} ⭐ 航海分`;
       els.catchPearlGain.textContent = `+${payload.earnedPearls} 🦪 珍珠`;
       els.catchModal.hidden = false;
     }
 
     function hideCatchModal() {
       if (els.catchModal) els.catchModal.hidden = true;
+    }
+
+    function showLevelClearModal(info) {
+      const lv = info.level;
+      const starsStr = '⭐'.repeat(Math.max(1, Math.min(3, info.stars || 3)));
+      els.clearFireworks.textContent = info.isGrandFinale ? '🏆 🎆 🐋 🎆 🏆' : lv.isBoss ? '👑 🎉 🦈 🎉 👑' : '🎉 ⭐ ⛵ ⭐ 🎉';
+      els.clearTitle.textContent = info.isGrandFinale
+        ? '全 16 关终极大通关！'
+        : lv.isBoss
+          ? 'Boss 大挑战胜利！'
+          : '航海过关啦！';
+      els.clearLevelName.textContent = `L${lv.id} · ${lv.titleZh}`;
+      els.clearStars.textContent = starsStr;
+      els.clearStats.textContent = `本关得分 ${info.score} / ${lv.targetScore} · 过关奖励 +${info.rewardPearls} 🦪 珍珠`;
+
+      if (info.isGrandFinale) {
+        els.clearUnlockBanner.textContent = '🏆 荣获【海洋探险家终极奖杯】！你征服了全部 4 大奇幻海域！';
+        els.clearUnlockBanner.hidden = false;
+      } else if (info.unlockedZoneId) {
+        const uz = Catalog.getZone(info.unlockedZoneId);
+        els.clearUnlockBanner.textContent = `🔓 解锁全新海域：${uz.icon} ${uz.nameZh}！`;
+        els.clearUnlockBanner.hidden = false;
+      } else {
+        els.clearUnlockBanner.hidden = true;
+      }
+
+      if (els.btnNextLevel) {
+        els.btnNextLevel.hidden = !info.unlockedNextLevelId;
+      }
+      els.levelClearModal.hidden = false;
+    }
+
+    function hideLevelClearModal() {
+      if (els.levelClearModal) els.levelClearModal.hidden = true;
+    }
+
+    function openMapModal(profile) {
+      if (els.mapTrophyBanner) {
+        els.mapTrophyBanner.hidden = !profile.explorerTrophy;
+      }
+      els.mapChapters.innerHTML = '';
+      Catalog.ZONES.forEach((zone) => {
+        const box = document.createElement('div');
+        box.className = 'chapter-box';
+
+        const head = document.createElement('div');
+        head.className = 'chapter-head';
+        const title = document.createElement('div');
+        title.className = 'chapter-title';
+        title.textContent = `第 ${zone.index} 海域 · ${zone.icon} ${zone.nameZh} (${zone.nameEn})`;
+        head.appendChild(title);
+
+        const zoneUnlocked = profile.unlockedZones.includes(zone.id) || profile.unlockAllLevels;
+        if (!zoneUnlocked && zone.unlockCost > 0) {
+          const unlockBtn = document.createElement('button');
+          unlockBtn.type = 'button';
+          unlockBtn.className = 'chapter-unlock-btn';
+          unlockBtn.textContent = `🦪 用 ${zone.unlockCost} 珍珠提前解锁`;
+          unlockBtn.addEventListener('click', () => h.onSelectZone && h.onSelectZone(zone.id));
+          head.appendChild(unlockBtn);
+        }
+        box.appendChild(head);
+
+        const grid = document.createElement('div');
+        grid.className = 'chapter-grid';
+        const levels = Catalog.getLevelsByZone(zone.id);
+        levels.forEach((lv) => {
+          const entry = (profile.levelProgress && profile.levelProgress[String(lv.id)]) || {};
+          const unlocked = Profile.isLevelUnlocked(profile, lv.id);
+          const isActive = profile.activeLevelId === lv.id;
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'level-card' +
+            (isActive ? ' active' : '') +
+            (entry.passed ? ' passed' : '') +
+            (lv.isBoss ? ' boss' : '') +
+            (!unlocked ? ' locked' : '');
+
+          const starsText = entry.passed ? '⭐'.repeat(entry.stars || 1) : unlocked ? `目标 ${lv.targetScore}分` : '🔒 未解锁';
+          card.innerHTML =
+            `<div class="level-card-num">${lv.isBoss ? '👑 ' : ''}L${lv.id}</div>` +
+            `<div class="level-card-name">${lv.titleZh}</div>` +
+            `<div class="level-card-meta">${starsText}</div>`;
+          card.addEventListener('click', () => h.onSelectLevel && h.onSelectLevel(lv.id));
+          grid.appendChild(card);
+        });
+
+        box.appendChild(grid);
+        els.mapChapters.appendChild(box);
+      });
+
+      els.mapModal.hidden = false;
+    }
+
+    function closeMapModal() {
+      if (els.mapModal) els.mapModal.hidden = true;
     }
 
     function showChestModal(puzzle) {
@@ -277,9 +391,9 @@
       els.chestCard.classList.add('wiggle');
     }
 
-    function showChestUnlocked(rewardPearls) {
+    function showChestUnlocked(rewardPearls, scoreGain) {
       els.chestChoices.innerHTML = '';
-      els.chestResultBanner.textContent = `🎉 咔哒解锁！爆出 +${rewardPearls} 🦪 珍珠，海里游来了一条超级巨鱼！`;
+      els.chestResultBanner.textContent = `🎉 咔哒解锁！+${scoreGain || 25} ⭐ 航海分 & +${rewardPearls} 🦪 珍珠，海里游来了超级巨鱼！`;
       els.chestResultBanner.hidden = false;
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -305,11 +419,12 @@
 
       els.chkBgm.checked = Boolean(profile.bgmEnabled);
       els.chkVoice.checked = Boolean(profile.voiceEnabled);
+      if (els.chkUnlockAll) els.chkUnlockAll.checked = Boolean(profile.unlockAllLevels);
 
       const d = profile.daily || {};
       const stats = [
         { val: d.caughtCount || 0, lbl: '今日钓起海洋朋友' },
-        { val: d.missionsCompleted || 0, lbl: '完成英文任务' },
+        { val: d.levelsCleared || 0, lbl: '今日通关次数' },
         { val: d.chestsOpened || 0, lbl: '解锁海盗宝箱' },
         { val: d.feedCount || 0, lbl: '水族馆喂食次数' },
         { val: d.pokeCount || 0, lbl: '戳一戳互动次数' },
@@ -345,6 +460,15 @@
     if (els.btnEmptyGoFish) {
       els.btnEmptyGoFish.addEventListener('click', () => h.onSwitchView && h.onSwitchView('fishing'));
     }
+    if (els.btnOpenMap) {
+      els.btnOpenMap.addEventListener('click', () => h.onOpenMap && h.onOpenMap());
+    }
+    if (els.levelScorePill) {
+      els.levelScorePill.addEventListener('click', () => h.onOpenMap && h.onOpenMap());
+    }
+    if (els.btnMapClose) {
+      els.btnMapClose.addEventListener('click', closeMapModal);
+    }
     if (els.btnAudioToggle) {
       els.btnAudioToggle.addEventListener('click', () => h.onToggleBgm && h.onToggleBgm());
     }
@@ -364,6 +488,24 @@
       els.btnGoAquarium.addEventListener('click', () => {
         hideCatchModal();
         if (h.onSwitchView) h.onSwitchView('aquarium');
+      });
+    }
+    if (els.btnNextLevel) {
+      els.btnNextLevel.addEventListener('click', () => {
+        hideLevelClearModal();
+        if (h.onNextLevel) h.onNextLevel();
+      });
+    }
+    if (els.btnReplayLevel) {
+      els.btnReplayLevel.addEventListener('click', () => {
+        hideLevelClearModal();
+        if (h.onReplayLevel) h.onReplayLevel();
+      });
+    }
+    if (els.btnClearOpenMap) {
+      els.btnClearOpenMap.addEventListener('click', () => {
+        hideLevelClearModal();
+        if (h.onOpenMap) h.onOpenMap();
       });
     }
     if (els.btnDropFood) {
@@ -403,6 +545,9 @@
     if (els.chkVoice) {
       els.chkVoice.addEventListener('change', () => h.onSetVoice && h.onSetVoice(els.chkVoice.checked));
     }
+    if (els.chkUnlockAll) {
+      els.chkUnlockAll.addEventListener('change', () => h.onSetUnlockAll && h.onSetUnlockAll(els.chkUnlockAll.checked));
+    }
     if (els.btnExportJson) {
       els.btnExportJson.addEventListener('click', () => {
         if (!h.onExportJson) return;
@@ -431,7 +576,7 @@
       });
     }
 
-    // Canvas Tap Handler (Cast in Fishing View; Poke Fish or Drop Food in Aquarium View)
+    // Canvas Tap Handler
     if (els.canvas) {
       els.canvas.addEventListener('pointerdown', (e) => {
         const rect = els.canvas.getBoundingClientRect();
@@ -450,6 +595,10 @@
       renderFishingState,
       showCatchModal,
       hideCatchModal,
+      showLevelClearModal,
+      hideLevelClearModal,
+      openMapModal,
+      closeMapModal,
       showChestModal,
       wiggleChestModal,
       showChestUnlocked,
